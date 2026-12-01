@@ -212,7 +212,7 @@
               Demo limitations: repetition and next-word predictions
             </div>
             <div class="text-slate-200 mt-0.5 leading-relaxed">
-              This is not a full LLM and does not establish causes of repetition or prediction errors. The model uses a tiny fixed corpus, whitespace tokenization, fixed attention/FFN weights, and heuristic decoding adjustments. RAG, Chain-of-Thought, Toolformer, LoRA, and QLoRA are represented only by simplified demo switches; no retrieval index, tool execution, adapter training, or NF4 weight quantization is performed.
+              This is not a full LLM and does not establish causes of repetition or prediction errors. The model uses a tiny fixed corpus, whitespace tokenization, fixed attention/FFN weights, and heuristic decoding adjustments. RAG uses local lexical matching only; Chain-of-Thought and Toolformer are placeholders, LoRA uses a fixed untrained delta, and QLoRA does not perform NF4 weight quantization. No external documents or tools are accessed.
             </div>
             <div class="text-emerald-300 mt-1 font-mono text-[10px]">
               Related work (none of these papers alone guarantees a fix):
@@ -335,7 +335,7 @@
     <section class="lg:col-span-12 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
       <details id="validation-suite">
         <summary class="cursor-pointer text-sm font-bold text-cyan-300">Validation &amp; test process</summary>
-        <p class="mt-2 text-xs text-slate-300">Unit checks cover math, tokenization, vocabulary size, context-window boundaries, causal masking, and toy training. Widget checks exercise view tabs, prompt input, curriculum filters, and paper toggles. Integration checks follow prompts through prediction, trace rendering, and ablation-state updates. Scores are test pass rates, not code coverage or research-quality validation.</p>
+        <p class="mt-2 text-xs text-slate-300">Unit checks cover math, local lexical retrieval, tokenization, vocabulary size, context-window boundaries, causal masking, and toy training. Widget checks exercise view tabs, prompt input, curriculum filters, and paper toggles. Integration checks follow prompts through retrieval, prediction, trace rendering, and ablation-state updates. Scores are test pass rates, not code coverage or research-quality validation.</p>
         <p id="model-config-summary" class="mt-2 text-xs font-mono text-amber-300">Model configuration loading…</p>
         <div class="mt-3 flex items-center gap-3">
           <button id="btn-run-tests" type="button" class="px-3 py-1.5 rounded bg-cyan-700 hover:bg-cyan-600 text-xs font-bold text-white">Run validation tests</button>
@@ -488,6 +488,59 @@
 
       decode(ids) {
         return ids.map((id) => this.itos[id] ?? "<unk>").join(" ");
+      }
+    }
+
+    /**
+     * @citation Lewis et al. (2020), Retrieval-Augmented Generation, DOI: https://doi.org/10.48550/arXiv.2005.11401
+     * Local lexical retrieval demonstration; not the paper's learned dense retriever.
+     */
+    class LocalRagRetriever {
+      constructor(corpus) {
+        this.stopWords = new Set([
+          "a", "an", "and", "are", "does", "for", "how", "in", "is", "of", "on",
+          "the", "to", "what", "where", "which", "who", "with"
+        ]);
+        this.documents = corpus
+          .split(".")
+          .map((text, index) => ({
+            id: `local-${index + 1}`,
+            title: `Local corpus sentence ${index + 1}`,
+            text: text.trim()
+          }))
+          .filter((document) => document.text.length > 0)
+          .map((document) => ({
+            ...document,
+            terms: new Set(this.tokenize(document.text))
+          }));
+      }
+
+      tokenize(text) {
+        return (text.toLowerCase().match(/[a-z0-9]+/g) || [])
+          .filter((term) => !this.stopWords.has(term))
+          .map((term) => term.replace(/ies$/, "y").replace(/s$/, ""));
+      }
+
+      retrieve(query, limit = 1) {
+        const queryTerms = new Set(this.tokenize(query));
+        if (!Number.isInteger(limit) || limit < 1) {
+          throw new RangeError("RAG retrieval limit must be a positive integer.");
+        }
+        if (queryTerms.size === 0) return [];
+
+        return this.documents
+          .map((document) => {
+            const matchedTerms = Array.from(queryTerms).filter((term) => document.terms.has(term));
+            const { terms, ...publicDocument } = document;
+            return {
+              ...publicDocument,
+              score: matchedTerms.length / queryTerms.size,
+              matchedTerms
+            };
+          })
+          .filter((document) => document.score > 0)
+          .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+          .slice(0, limit);
       }
     }
 
@@ -716,6 +769,7 @@
       constructor(corpus) {
         this.corpus = corpus;
         this.tokenizer = new TokenizerPackage(corpus);
+        this.ragRetriever = new LocalRagRetriever(corpus);
         this.dModel = 16;
         this.numHeads = 4;
         this.maxSeqLen = 32;
@@ -829,6 +883,7 @@
       stepForward(promptText, temperature = 0.3, activePapers = {}) {
         const isOn = (key) => activePapers[key] !== false;
         let workingText = promptText.trim().length > 0 ? promptText.trim() : "Attention is all";
+        const retrievalQuery = workingText;
 
         // Demo-only prompt heuristic; this does not implement Chain-of-Thought reasoning.
         const wantsCoT = /\b(why|reason|step|explain|think)\b/i.test(workingText);
@@ -837,11 +892,14 @@
           workingText = `${workingText} -> reasoning`;
         }
 
-        // Demo-only placeholder; no retrieval index or external documents are queried.
+        // Local lexical retrieval demonstration; this is not the dense retriever from the RAG paper.
         const wantsRAG = /\b(what|where|who|which|retrieve|doc|knowledge)\b/i.test(workingText);
-        const ragApplied = isOn("rag") && wantsRAG && !workingText.toLowerCase().includes("need");
+        const retrievedDocuments = isOn("rag") && wantsRAG
+          ? this.ragRetriever.retrieve(retrievalQuery, 1)
+          : [];
+        const ragApplied = retrievedDocuments.length > 0;
         if (ragApplied) {
-          workingText = `${workingText} you`;
+          workingText = `${retrievedDocuments.map((document) => document.text).join(" ")} ${workingText}`;
         }
 
         // Demo-only flag; no external tool is invoked.
@@ -946,6 +1004,7 @@
           lastLogits,
           topPredictions: ranked.slice(0, 4),
           sampledNextWord: chosen ? chosen.word : "need",
+          retrievedDocuments,
           builderBonusFlags: {
             cotApplied,
             ragApplied,
@@ -967,7 +1026,7 @@
         id: "tokenizer",
         badge: "PACKAGE 01 • INPUT, RAG, CoT & TOOLFORMER",
         title: "Whitespace Tokenizer & Builder Heuristic Demo",
-        subtitle: "Tokenizes by whitespace; RAG, CoT, and tool-use toggles are illustrative heuristics, not implementations.",
+        subtitle: "Tokenizes by whitespace and adds lexical retrieval from the tiny local corpus; CoT and tool use remain illustrative.",
         filename: "packages/tokenizer/TokenizerPackage.js",
         paperKeys: ["seq2seq", "t5", "rag", "cot", "toolformer"],
         extraCitations: [
@@ -979,28 +1038,33 @@
           }
         ],
         formula: "x_ids = whitespace_split(prompt)",
-        formulaDesc: "This demo maps whitespace-delimited words to IDs. It does not retrieve documents, perform chain-of-thought reasoning, or execute tools.",
+        formulaDesc: "RAG retrieves a matching sentence from the six-sentence local corpus and prepends it to the prompt. It is lexical retrieval, not the paper's learned dense retriever; CoT and tools remain placeholders.",
         code: `/**
  * @package @llm-scratch/tokenizer
+ * @citation Lewis et al. (2020) - Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+ * @doi https://doi.org/10.48550/arXiv.2005.11401
+ * @note This demo uses lexical overlap over six local sentences, not a learned dense retriever or external knowledge base.
+ */
+const retrievedDocuments = isOn("rag") && wantsRAG
+  ? this.ragRetriever.retrieve(retrievalQuery, 1)
+  : [];
+if (retrievedDocuments.length) {
+  workingText = \`\${retrievedDocuments[0].text} \${workingText}\`;
+}
+/**
  * @related Sutskever et al. (2014) - Sequence to Sequence Learning with Neural Networks
  * @doi https://doi.org/10.48550/arXiv.1409.3215
  * @note Encoder-decoder sequence-to-sequence modeling is not implemented here.
  * @related Raffel et al. (2020) - Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer
  * @doi https://doi.org/10.48550/arXiv.1910.10683
  * @note T5 is curriculum context only; this tokenizer is not a text-to-text model.
- * @citation Lewis et al. (2020) - Retrieval-Augmented Generation (RAG) [Builder Bonus #2]
- * @doi https://doi.org/10.48550/arXiv.2005.11401
  * @citation Wei et al. (2022) - Chain-of-Thought Prompting (CoT) [Builder Bonus #1]
  * @doi https://doi.org/10.48550/arXiv.2201.11903
+ * @note The CoT toggle appends a fixed marker; it does not produce reasoning.
  * @citation Schick et al. (2023) - Toolformer: Language Models Can Teach Themselves to Use Tools [Builder Bonus #5]
  * @doi https://doi.org/10.48550/arXiv.2302.04761
+ * @note The Toolformer toggle does not train a model or execute tools.
  */
-function buildBuilderContext(prompt, { useRAG, useCoT, useToolformer }) {
-  let ctx = prompt.trim();
-  if (useRAG) ctx = ctx + " you"; // Placeholder only; no retrieval occurs
-  if (useCoT) ctx = ctx + " -> reasoning"; // Placeholder only; no reasoning is performed
-  const toolCall = useToolformer ? " -> [CALC/SEARCH_API]" : ""; // Marker only; no tool is called
-  return (ctx + toolCall).split(/\\s+/);
 }`
       },
       {
@@ -1516,7 +1580,7 @@ const probabilities = softmax(scaledLogits);`
       gpt3: "Disables added demo logit jitter; it does not load or train GPT-3.",
       instructgpt: "Disables added demo logit jitter; it does not perform SFT or RLHF.",
       cot: "May append a fixed reasoning placeholder for matching prompts; it does not reason.",
-      rag: "May append a fixed placeholder word for lookup-like prompts; it does not retrieve documents.",
+      rag: "Retrieves and prepends the best lexical match from the local six-sentence corpus; no dense retrieval or external documents are used.",
       lora: "Adds a fixed, unscaled low-rank delta to the query projection; it does not train adapters.",
       qlora: "Rounds hidden activations or adds demo noise; it does not quantize weights to NF4.",
       toolformer: "Adds a placeholder tool marker only; it does not call or train tools."
@@ -2029,6 +2093,11 @@ const probabilities = softmax(scaledLogits);`
       const attnSummary = data.tokens
         .map((tok, j) => `${tok}:${(attnRow[j] || 0).toFixed(2)}`)
         .join(" | ");
+      const retrievalSummary = data.retrievedDocuments?.length
+        ? data.retrievedDocuments.map((document) =>
+          `${document.title} (${document.score.toFixed(2)}): ${document.text}`
+        ).join(" | ")
+        : "none";
 
       const steps = [
         {
@@ -2038,8 +2107,8 @@ const probabilities = softmax(scaledLogits);`
           references: [
             directReference("Sennrich et al. (2016)", "https://doi.org/10.18653/v1/P16-1162")
           ],
-          formula: `stoi("${lastWord}") → ID ${lastId} | RAG heuristic:${data.builderBonusFlags?.ragApplied ? "ON" : "OFF"} | CoT heuristic:${data.builderBonusFlags?.cotApplied ? "ON" : "OFF"}`,
-          output: `Active Context Tokens: [${data.tokens.map((t) => `"${t}"`).join(", ")}] → IDs: [${data.tokenIds.join(", ")}]`
+          formula: `stoi("${lastWord}") → ID ${lastId} | Local lexical RAG:${data.builderBonusFlags?.ragApplied ? "ON" : "OFF"} | CoT placeholder:${data.builderBonusFlags?.cotApplied ? "ON" : "OFF"}`,
+          output: `Retrieved evidence: ${retrievalSummary} | Active Context Tokens: [${data.tokens.map((t) => `"${t}"`).join(", ")}] → IDs: [${data.tokenIds.join(", ")}]`
         },
         {
           stageId: "embeddings",
@@ -2415,6 +2484,26 @@ const probabilities = softmax(scaledLogits);`
         },
         {
           category: "Unit",
+          name: "Local RAG retrieves matching evidence and rejects invalid limits",
+          run() {
+            const retriever = new LocalRagRetriever(
+              "Alpha beta. Transformer decoder blocks use causal masking. Retrieval connects language models to knowledge."
+            );
+            const hits = retriever.retrieve("What does a transformer decoder use for causal masking?", 1);
+            assertTest(hits.length === 1 && hits[0].text.includes("Transformer decoder"), "Lexical retrieval did not return the relevant local sentence.");
+            assertTest(hits[0].score === 1 && hits[0].matchedTerms.length > 0, "The retrieval score or matched terms are incorrect.");
+            assertTest(retriever.retrieve("quantum astrophysics", 1).length === 0, "Retrieval returned evidence with no query-term match.");
+            let invalidLimitRejected = false;
+            try {
+              retriever.retrieve("transformer", 0);
+            } catch (error) {
+              invalidLimitRejected = error instanceof RangeError;
+            }
+            assertTest(invalidLimitRejected, "An invalid retrieval limit was not rejected.");
+          }
+        },
+        {
+          category: "Unit",
           name: "Paper metadata uses valid DOI and source URL shapes",
           run() {
             const papers = Object.values(PAPERS_DB);
@@ -2722,6 +2811,14 @@ const probabilities = softmax(scaledLogits);`
             document.getElementById("btn-run-forward").click();
             assertTest(promptEl.value.trim().endsWith(predicted), "Predict button did not append the sampled next word.");
             assertTest(currentState.lastRunData.attentionMatrix.length === currentState.lastRunData.tokens.length, "Prediction did not produce an aligned attention matrix.");
+
+            currentState.activePapers.rag = true;
+            promptEl.value = "What does a transformer decoder use for causal masking?";
+            promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+            const retrieved = currentState.lastRunData.retrievedDocuments;
+            assertTest(currentState.lastRunData.builderBonusFlags.ragApplied && retrieved.length === 1, "The prompt did not retrieve local RAG evidence.");
+            assertTest(retrieved[0].text.includes("Transformer decoder blocks use causal masking"), "RAG returned the wrong local evidence.");
+            assertTest(document.getElementById("live-trace-steps").textContent.includes(retrieved[0].title), "Retrieved evidence was not shown in the live trace.");
           }
         },
         {

@@ -2,7 +2,7 @@
 
 ## LLM architecture demo
 
-Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, fixed attention/feed-forward weights, and simplified RAG, CoT, tool-use, LoRA, and quantization toggles.
+Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles.
 
 ## Run the validation checks
 
@@ -10,7 +10,7 @@ Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a sta
 2. Select **Run validation tests**.
 3. Review the per-test results for unit, widget, and integration checks.
 
-The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
+The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover local retrieval and evidence rendering, the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
 
 ## Research table mapping
 
@@ -18,4 +18,4 @@ The curriculum displays the supplied overview, five era descriptions, and 17 pap
 
 The app data was compared field-by-field with `LLM/llm_history_table.csv` and the three ordered paths in `LLM/llm_reading_paths.csv`: all 17 records and the 5/10/12 Beginner/Builder/Researcher sequences match. Every table paper is linked from a relevant code-inspector stage; the source comments identify its DOI at the related code or mark it as context-only when the method is not implemented. GPT-2 links to its official OpenAI report PDF and is not assigned a DOI.
 
-This 100% mapping check measures completeness against those CSVs only. It does not claim that the 17 papers' models, experiments, datasets, or reported results have been reproduced. The demo implements selected educational components and explicitly labels the other methods as references or simplified placeholders.
+This 100% mapping check measures completeness against those CSVs only. The RAG toggle now performs lexical matching against sentences in the local demo corpus and displays the retrieved evidence; it does not implement the paper's learned dense retriever or reproduce its experiments. The app does not claim that the 17 papers' models, datasets, or reported results have been reproduced. Other methods remain selected educational components or explicitly labeled references/placeholders.
