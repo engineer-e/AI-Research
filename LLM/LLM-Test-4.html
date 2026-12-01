@@ -1,0 +1,2295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM From Scratch: 3D/2D Interactive Architecture & Research Citation Engine</title>
+  <!-- Tailwind CSS for responsive layout & modern glassmorphic UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js for interactive 3D Transformer pipeline visualization -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 440px;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+    }
+    /* Custom scrollbar for code & citation inspector */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .pulse-ring {
+      animation: pulseGlow 2.5s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 18px 4px rgba(56, 189, 248, 0.15); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-30 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg">
+          LLM
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">
+            Interactive 3D/2D LLM Package & Paper Citation Engine
+          </h1>
+          <p class="text-xs text-slate-400">
+            Click any 3D module or Paper Node to inspect the live JS package, math formulas, arXiv & DOI citations
+          </p>
+        </div>
+      </div>
+
+      <!-- Mode & View Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-slate-800 p-1 rounded-lg flex items-center border border-slate-700">
+          <button id="btn-view-3d" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-white transition">
+            3D Pipeline View
+          </button>
+          <button id="btn-view-2d" class="px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition">
+            2D Attention Heatmap
+          </button>
+        </div>
+        <button id="btn-toggle-arch" class="px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-600/30 transition">
+          Mode: GPT-2 + LLaMA Hybrid
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- LEFT COLUMN: 3D/2D INTERACTIVE CANVAS + LIVE INFERENCE SANDBOX (7 cols) -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Interactive 3D / 2D Simulation Viewport -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-xl flex flex-col">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="viewport-title" class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              3D Transformer Forward-Pass Graph (Drag to Orbit • Click Node to Inspect)
+            </span>
+          </div>
+          <button id="btn-reset-cam" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium px-2 py-1 rounded bg-slate-800/80">
+            Reset Camera
+          </button>
+        </div>
+
+        <div id="canvas-container" class="rounded-xl overflow-hidden border border-slate-800 bg-slate-950 h-[420px] sm:h-[470px]">
+          <!-- Three.js WebGL Canvas or 2D Attention Matrix Canvas renders here -->
+        </div>
+
+        <!-- Bottom Stage Pill Selector -->
+        <div class="mt-3 flex flex-wrap gap-1.5" id="stage-pills">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Live JS LLM Execution & Token Generation Sandbox -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>Live JS LLM Package Inference Runner</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
+                Zero-Dependency Engine
+              </span>
+            </h2>
+            <p class="text-xs text-slate-400">Type a prompt and trigger a forward pass through the modular JS classes to animate tensors in 3D/2D.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-slate-400">Temp:</label>
+            <input id="temp-slider" type="range" min="0.1" max="1.5" step="0.1" value="0.3" class="w-20 accent-cyan-500">
+            <span id="temp-val" class="text-xs font-mono text-cyan-300 w-6">0.3</span>
+          </div>
+        </div>
+
+        <!-- Training Status & Live Loss Bar (Cross-Entropy + Gradient Descent) -->
+        <div class="mb-3 p-2.5 rounded-lg bg-slate-950 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="text-xs">
+            <span class="font-bold text-emerald-400">Training Status:</span>
+            <span id="train-status-text" class="text-slate-300 font-mono">Pre-trained (1000 Epochs • Loss: 0.042)</span>
+            <a href="https://doi.org/10.48550/arXiv.2005.14165" target="_blank" rel="noopener noreferrer" class="ml-1.5 text-[10px] text-indigo-400 hover:underline font-mono">[GPT-3 Cross-Entropy DOI ↗]</a>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-weights" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-300 border border-amber-500/30 font-medium transition">
+              Reset to Untrained
+            </button>
+            <button id="btn-train-model" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] text-white font-bold transition shadow">
+              ⚡ Train LLM (1000 Epochs)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <textarea
+  id="prompt-input"
+  placeholder="Enter prompt words (e.g., Attention is all)..."
+  rows="4"
+  class="flex-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono resize-none overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words"
+>Attention is all</textarea>
+          <button
+            id="btn-run-forward"
+            class="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-xs font-bold tracking-wide shadow-lg transition flex items-center justify-center gap-2 pulse-ring"
+          >
+            <span>▶ Predict & Append Next Word</span>
+          </button>
+        </div>
+
+        <!-- Token Stream & Next-Token Probability Bars -->
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">
+              Autoregressive Word Token Sequence
+            </div>
+            <div id="token-stream" class="flex flex-wrap gap-1.5 min-h-[36px] items-center">
+              <!-- Token badges injected here -->
+            </div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">
+              Top-4 Softmax Next-Word Probabilities
+            </div>
+            <div id="prob-bars" class="space-y-1.5 text-xs font-mono">
+              <!-- Probability bars injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-DEPTH STEP-BY-STEP PROCESSING TRACE WITH LIVE PAPER + DOI CITATIONS -->
+        <div class="mt-3 bg-slate-950 border border-cyan-500/30 rounded-lg p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] uppercase tracking-wider text-cyan-400 font-bold">
+              In-Depth Forward Pass Trace (Live Vectors + Active Paper & DOI per Step)
+            </span>
+            <span class="text-[10px] text-slate-400 font-mono">Click any step to focus 3D node</span>
+          </div>
+          <!-- Repetition & Next-Word Error Diagnosis Banner (Explains Why Repetition Happened & Which Papers Fix It) -->
+          <div id="repetition-diagnosis-banner" class="mb-2 p-2.5 rounded bg-amber-950/30 border border-amber-500/40 text-[11px]">
+            <div class="font-bold text-amber-300">
+              Root Cause of "build build build..." Repetition & Wrong Next-Word Transitions:
+            </div>
+            <div class="text-slate-200 mt-0.5 leading-relaxed">
+              1) <strong>Repetition / Mode Collapse:</strong> At low temperature with greedy argmax and no repetition/frequency penalty, once a high-probability token like <code>"build"</code> is sampled, its hidden state + causal context reinforces <code>"build"</code> at the next step (a classic autoregressive feedback loop analyzed in <strong>GPT-2</strong>, Radford et al., 2019).
+              2) <strong>Wrong Word Transition on Out-of-Distribution Prompts (e.g., "Hello"):</strong> Only updating the final <code>lmHead</code> and token embedding without backpropagating through Attention/FFN or having diverse conversational training data causes uncalibrated transitions, and <code>stepForward()</code> mutating the prompt with <code>"you"</code> (RAG) or <code>"-> reasoning"</code> (CoT) alters literal word-by-word continuation when not explicitly requested.
+            </div>
+            <div class="text-emerald-300 mt-1 font-mono text-[10px]">
+              Papers Solving This: <strong>GPT-2</strong> (Causal LM & decoding stability, DOI: 10.48550/arXiv.1909.08593) •
+              <strong>GPT-3</strong> (Cross-entropy pretraining & in-context learning, DOI: 10.48550/arXiv.2005.14165) •
+              <strong>InstructGPT</strong> (SFT/RLHF alignment to reduce repetitive/unhelpful outputs, DOI: 10.48550/arXiv.2203.02155) •
+              <strong>Chinchilla</strong> (Balanced token/parameter training to avoid overfitting/collapse, DOI: 10.48550/arXiv.2203.15556) •
+              <strong>LLaMA</strong> (RoPE relative positions to distinguish repeated token positions, DOI: 10.48550/arXiv.2302.13971).
+            </div>
+          </div>
+          <div id="live-trace-steps" class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+            <!-- Populated dynamically on every forward pass -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Reading Roadmap Matrix (From User's Provided Sheet) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Interactive Curriculum & Paper Ablation Lab (Add / Remove Papers)</h2>
+            <p class="text-[11px] text-slate-400">Select a learning path from Sheet 1 & toggle papers ON/OFF to see what error occurs when removed vs. solved when added.</p>
+          </div>
+          <!-- Learning Path Switcher Tabs -->
+          <div class="flex flex-wrap gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+            <button data-path="all" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-cyan-600 text-white transition">All Papers</button>
+            <button data-path="beginner" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white transition">Absolute Beginner (5)</button>
+            <button data-path="builder" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white transition">Builder Path (10)</button>
+            <button data-path="researcher" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white transition">Researcher Path (12)</button>
+          </div>
+        </div>
+
+        <!-- Path Guidance Banner -->
+        <div id="path-guidance-banner" class="mb-3 p-2.5 rounded-lg bg-indigo-950/40 border border-indigo-500/30 text-xs text-indigo-200">
+          Showing all foundational papers across Before Transformers, Transformer Takes Over, Scale, Products & Builder Bonus.
+        </div>
+
+        <!-- Live Ablation Error / Diagnostics Alert Box -->
+        <div id="ablation-diagnostics-box" class="mb-3 p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/40 text-xs">
+          <div class="font-bold text-emerald-300">All Active Papers Enabled — Architecture Healthy</div>
+          <div class="text-slate-300 mt-0.5">Toggle any paper switch below to OFF to simulate removing that breakthrough and inspect the resulting error!</div>
+        </div>
+
+        <div id="paper-cards-grid" class="grid grid-cols-1 gap-3 max-h-[540px] overflow-y-auto pr-1">
+          <!-- Paper cards populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: FORMULA, CITATION & ANNOTATED JS PACKAGE INSPECTOR (5 cols) -->
+    <div class="lg:col-span-5 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col h-full">
+
+        <!-- Module Header -->
+        <div class="border-b border-slate-800 pb-3 mb-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="inspector-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              PACKAGE MODULE 03
+            </span>
+            <button id="btn-copy-code" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-medium">
+              Copy Annotated Code
+            </button>
+          </div>
+          <h2 id="inspector-title" class="text-lg font-bold text-white mt-2">
+            Scaled Dot-Product & Causal Multi-Head Self-Attention
+          </h2>
+          <p id="inspector-subtitle" class="text-xs text-slate-400 mt-1">
+            Connects Token Queries (Q) with past Keys (K) and Values (V) using lower-triangular causal masking.
+          </p>
+        </div>
+
+        <!-- Primary Citation & DOI Links Box -->
+        <div class="bg-slate-950/90 border border-indigo-500/30 rounded-lg p-3 mb-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-400 mb-1">
+            Primary Academic Citations & DOI Links
+          </div>
+          <div id="inspector-citations" class="space-y-2 text-xs text-slate-300">
+            <!-- Citations injected dynamically -->
+          </div>
+        </div>
+
+        <!-- Mathematical Formula Box -->
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 mb-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
+            Mathematical Formulation Implemented
+          </div>
+          <div id="inspector-formula" class="font-mono text-xs sm:text-sm text-emerald-300 bg-slate-900/90 p-2.5 rounded border border-slate-800 overflow-x-auto">
+            Attention(Q, K, V) = softmax((Q · Kᵀ) / √d_k + M_causal) · V
+          </div>
+          <p id="inspector-formula-desc" class="text-xs text-slate-400 mt-1.5">
+            Dividing by √d_k prevents dot-product magnitudes from pushing softmax into regions with vanishing gradients.
+          </p>
+        </div>
+
+        <!-- Live Tensor Shape / Output Preview -->
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 mb-3 flex items-center justify-between text-xs font-mono">
+          <span class="text-slate-400">Live Tensor Output:</span>
+          <span id="inspector-tensor-shape" class="text-amber-300">[seqLen=4, dModel=16] → Verified</span>
+        </div>
+
+        <!-- Annotated JS Source Code Viewer -->
+        <div class="flex-1 flex flex-col min-h-[320px]">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5 font-mono">
+            <span id="inspector-filename">packages/attention/CausalSelfAttention.js</span>
+            <span>Every formula cited inline</span>
+          </div>
+          <pre id="inspector-code" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg p-3 text-[11px] leading-relaxed text-slate-200 overflow-auto font-mono"></pre>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast Notification (Replaces alert()) -->
+  <div id="toast-box" class="fixed bottom-4 right-4 bg-slate-800 border border-cyan-500/50 text-white text-xs px-4 py-2.5 rounded-lg shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    Notification
+  </div>
+
+  <!-- =========================================================================================
+       COMPLETE MODULAR JAVASCRIPT LLM PACKAGE + CITATION KNOWLEDGE BASE + 3D/2D SIMULATION
+       ========================================================================================= -->
+  <script>
+    /**
+     * =========================================================================================
+     * PACKAGE 1: @llm-scratch/math — TENSOR ALGEBRA, NORMALIZATION & ACTIVATION FUNCTIONS
+     * =========================================================================================
+     * Implements foundational linear algebra and non-linearities cited across:
+     * - Vaswani et al. (2017) "Attention Is All You Need" (DOI: https://doi.org/10.48550/arXiv.1706.03762)
+     * - Ba et al. (2016) "Layer Normalization" (DOI: https://doi.org/10.48550/arXiv.1607.06450)
+     * - Zhang & Sennrich (2019) "Root Mean Square Layer Normalization" (DOI: https://doi.org/10.48550/arXiv.1910.07467)
+     * - Hendrycks & Gimpel (2016) "Gaussian Error Linear Units (GELUs)" (DOI: https://doi.org/10.48550/arXiv.1606.08415)
+     */
+    class MathPackage {
+      static matMul(A, B) {
+        const rowsA = A.length;
+        const colsA = A[0].length;
+        const colsB = B[0].length;
+        const out = Array.from({ length: rowsA }, () => new Array(colsB).fill(0));
+        for (let i = 0; i < rowsA; i++) {
+          for (let k = 0; k < colsA; k++) {
+            const aVal = A[i][k];
+            for (let j = 0; j < colsB; j++) {
+              out[i][j] += aVal * B[k][j];
+            }
+          }
+        }
+        return out;
+      }
+
+      static transpose(M) {
+        const rows = M.length;
+        const cols = M[0].length;
+        return Array.from({ length: cols }, (_, j) =>
+          Array.from({ length: rows }, (__, i) => M[i][j])
+        );
+      }
+
+      static add(A, B) {
+        return A.map((row, i) => row.map((val, j) => val + B[i][j]));
+      }
+
+      /**
+       * Numerically Stable Softmax: softmax(z)_i = exp(z_i - max(z)) / Σ_j exp(z_j - max(z))
+       * Citation: Vaswani et al. (2017), Eq. (1), DOI: https://doi.org/10.48550/arXiv.1706.03762
+       */
+      static softmax(arr) {
+        const maxVal = Math.max(...arr);
+        const exps = arr.map((x) => Math.exp(x - maxVal));
+        const sum = exps.reduce((a, b) => a + b, 0);
+        return exps.map((e) => e / sum);
+      }
+
+      /**
+       * Gaussian Error Linear Unit (GELU): GELU(x) ≈ 0.5x(1 + tanh(√(2/π)(x + 0.044715x³)))
+       * Citation: Hendrycks & Gimpel (2016), DOI: https://doi.org/10.48550/arXiv.1606.08415
+       */
+      static gelu(x) {
+        return 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * Math.pow(x, 3))));
+      }
+
+      /**
+       * Layer Normalization (GPT-2): y = ((x - μ) / √(σ² + ε)) ⊙ γ + β
+       * Citation: Ba et al. (2016), DOI: https://doi.org/10.48550/arXiv.1607.06450
+       */
+      static layerNorm(matrix, gamma, beta, eps = 1e-5) {
+        return matrix.map((row) => {
+          const mean = row.reduce((a, b) => a + b, 0) / row.length;
+          const variance = row.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / row.length;
+          const std = Math.sqrt(variance + eps);
+          return row.map((val, j) => gamma[j] * ((val - mean) / std) + beta[j]);
+        });
+      }
+
+      /**
+       * Root Mean Square Layer Normalization (LLaMA): RMSNorm(x) = (x / √((1/d)Σx_j² + ε)) ⊙ γ
+       * Citation: Zhang & Sennrich (2019), DOI: https://doi.org/10.48550/arXiv.1910.07467
+       */
+      static rmsNorm(matrix, gamma, eps = 1e-5) {
+        return matrix.map((row) => {
+          const meanSq = row.reduce((a, b) => a + b * b, 0) / row.length;
+          const invRms = 1 / Math.sqrt(meanSq + eps);
+          return row.map((val, j) => val * invRms * gamma[j]);
+        });
+      }
+    }
+
+    /**
+     * =========================================================================================
+     * PACKAGE 2: @llm-scratch/tokenizer — WORD-LEVEL & SUBWORD VOCABULARY ENCODER
+     * =========================================================================================
+     * Citation: Sennrich et al. (2016), "Neural Machine Translation of Rare Words with Subword Units"
+     * Link: https://arxiv.org/abs/1508.07909 | DOI: https://doi.org/10.18653/v1/P16-1162
+     * Also Context Augmentation: Lewis et al. (2020) RAG (https://doi.org/10.48550/arXiv.2005.11401)
+     */
+    class TokenizerPackage {
+      constructor(corpus) {
+        // Split corpus into word tokens and punctuation so the model predicts coherent words
+        const rawTokens = this.tokenizeWords(corpus);
+        const uniqueTokens = Array.from(new Set(["<unk>", ...rawTokens]));
+        this.stoi = Object.fromEntries(uniqueTokens.map((tok, i) => [tok, i]));
+        this.itos = Object.fromEntries(uniqueTokens.map((tok, i) => [i, tok]));
+        this.vocabSize = uniqueTokens.length;
+      }
+
+      tokenizeWords(text) {
+        return text
+          .trim()
+          .split(/\s+/)
+          .filter((t) => t.length > 0);
+      }
+
+      encode(text) {
+        const words = this.tokenizeWords(text);
+        return words.map((w) => {
+          if (w in this.stoi) return this.stoi[w];
+          const lower = w.toLowerCase();
+          const match = Object.keys(this.stoi).find((k) => k.toLowerCase() === lower);
+          return match ? this.stoi[match] : 0;
+        });
+      }
+
+      decode(ids) {
+        return ids.map((id) => this.itos[id] ?? "<unk>").join(" ");
+      }
+    }
+
+    /**
+     * =========================================================================================
+     * PACKAGE 3: @llm-scratch/embeddings — DENSE EMBEDDINGS & ROTARY POSITIONAL ENCODING (RoPE)
+     * =========================================================================================
+     */
+    class EmbeddingPackage {
+      constructor(vocabSize, dModel, maxSeqLen) {
+        this.vocabSize = vocabSize;
+        this.dModel = dModel;
+        this.maxSeqLen = maxSeqLen;
+
+        // Deterministic pseudo-random initialization so visual behavior is reproducible & smooth
+        this.tokenTable = Array.from({ length: vocabSize }, (_, r) =>
+          Array.from({ length: dModel }, (__, c) => Math.sin((r + 1) * (c + 1) * 0.37) * 0.25)
+        );
+      }
+
+      /**
+       * Sinusoidal Positional Encoding Formula:
+       * PE(pos, 2i)   = sin(pos / 10000^(2i / d_model))
+       * PE(pos, 2i+1) = cos(pos / 10000^(2i / d_model))
+       * Citation: Vaswani et al. (2017), "Attention Is All You Need", Section 3.5.
+       * Link: https://arxiv.org/abs/1706.03762 | DOI: https://doi.org/10.48550/arXiv.1706.03762
+       */
+      sinusoidalPosition(seqLen) {
+        return Array.from({ length: seqLen }, (_, pos) =>
+          Array.from({ length: this.dModel }, (__, i) => {
+            const dimPair = Math.floor(i / 2);
+            const angle = pos / Math.pow(10000, (2 * dimPair) / this.dModel);
+            return i % 2 === 0 ? Math.sin(angle) * 0.2 : Math.cos(angle) * 0.2;
+          })
+        );
+      }
+
+      /**
+       * Rotary Position Embedding (RoPE) Rotation Formula:
+       * [x_{2i}', x_{2i+1}'] = [x_{2i} cos(m θ_i) - x_{2i+1} sin(m θ_i), x_{2i} sin(m θ_i) + x_{2i+1} cos(m θ_i)]
+       * where θ_i = 10000^(-2i / d)
+       * Citation: Su et al. (2021), "RoFormer: Enhanced Transformer with Rotary Position Embedding" (arXiv:2104.09864)
+       * Used in Touvron et al. (2023), "LLaMA", Section 2.2.
+       * Link: https://arxiv.org/abs/2302.13971 | DOI: https://doi.org/10.48550/arXiv.2104.09864
+       */
+      applyRoPE(matrix) {
+        return matrix.map((vec, pos) => {
+          const rotated = [...vec];
+          for (let i = 0; i < this.dModel - 1; i += 2) {
+            const theta = pos * Math.pow(10000, -i / this.dModel);
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+            const x0 = vec[i];
+            const x1 = vec[i + 1];
+            rotated[i] = x0 * cosT - x1 * sinT;
+            rotated[i + 1] = x0 * sinT + x1 * cosT;
+          }
+          return rotated;
+        });
+      }
+
+      forward(tokenIds, useRoPE = true, enableEmbeddings = true, enablePosEncoding = true) {
+        // Dense Vector Lookup: Mikolov et al. (2013), DOI: https://doi.org/10.48550/arXiv.1310.4546
+        // If Word2Vec paper is disabled, tokens collapse to unlearned one-hot / constant noise
+        const tokEmb = tokenIds.map((id) =>
+          enableEmbeddings ? [...this.tokenTable[id]] : new Array(this.dModel).fill(0.05)
+        );
+        if (!enablePosEncoding) {
+          // Error simulation when Positional Encoding (Vaswani 2017 / RoPE 2023) is removed:
+          // Permutation invariance -> "dog bites man" == "man bites dog"
+          return tokEmb;
+        }
+        if (useRoPE) {
+          return this.applyRoPE(tokEmb);
+        }
+        const posEmb = this.sinusoidalPosition(tokenIds.length);
+        return MathPackage.add(tokEmb, posEmb);
+      }
+    }
+
+    /**
+     * =========================================================================================
+     * PACKAGE 4: @llm-scratch/attention — CAUSAL MULTI-HEAD SELF-ATTENTION + LoRA HOOK
+     * =========================================================================================
+     */
+    class AttentionPackage {
+      constructor(dModel, numHeads) {
+        this.dModel = dModel;
+        this.numHeads = numHeads;
+        this.headDim = Math.floor(dModel / numHeads);
+
+        const initW = (seed) =>
+          Array.from({ length: dModel }, (_, r) =>
+            Array.from({ length: dModel }, (__, c) => Math.cos((r + seed) * (c + 1) * 0.29) * 0.22)
+          );
+
+        this.Wq = initW(1);
+        this.Wk = initW(2);
+        this.Wv = initW(3);
+        this.Wo = initW(4);
+
+        // Low-Rank Adaptation (LoRA) matrices: W' = W + (B · A) * (α / r)
+        // Citation: Hu et al. (2021), "LoRA: Low-Rank Adaptation of Large Language Models"
+        // Link: https://arxiv.org/abs/2106.09685 | DOI: https://doi.org/10.48550/arXiv.2106.09685
+        this.loraRank = 2;
+        this.loraA = Array.from({ length: dModel }, (_, r) =>
+          Array.from({ length: this.loraRank }, (__, c) => Math.sin(r + c) * 0.05)
+        );
+        this.loraB = Array.from({ length: this.loraRank }, (_, r) =>
+          Array.from({ length: dModel }, (__, c) => Math.cos(r * c) * 0.05)
+        );
+        this.lastAttentionMatrix = [];
+      }
+
+      forward(x, enableCausalMask = true, enableSelfAttention = true, enableLoRA = true) {
+        const seqLen = x.length;
+        if (!enableSelfAttention) {
+          // Error simulation when Attention Is All You Need (Vaswani 2017) is removed:
+          // No token-to-token context mixing (bag-of-words bottleneck)
+          this.lastAttentionMatrix = Array.from({ length: seqLen }, (_, i) =>
+            Array.from({ length: seqLen }, (__, j) => (i === j ? 1 : 0))
+          );
+          return x;
+        }
+
+        // Base Query projection + LoRA delta: Q = x·Wq + x·(A·B)
+        const baseQ = MathPackage.matMul(x, this.Wq);
+        const loraDelta = enableLoRA
+          ? MathPackage.matMul(MathPackage.matMul(x, this.loraA), this.loraB)
+          : Array.from({ length: seqLen }, () => new Array(this.dModel).fill(0));
+        const Q = MathPackage.add(baseQ, loraDelta);
+        const K = MathPackage.matMul(x, this.Wk);
+        const V = MathPackage.matMul(x, this.Wv);
+
+        const headOutputs = [];
+        let head0Weights = null;
+
+        for (let h = 0; h < this.numHeads; h++) {
+          const s = h * this.headDim;
+          const e = s + this.headDim;
+          const Qh = Q.map((r) => r.slice(s, e));
+          const Kh = K.map((r) => r.slice(s, e));
+          const Vh = V.map((r) => r.slice(s, e));
+
+          const scale = 1 / Math.sqrt(this.headDim);
+          const rawScores = MathPackage.matMul(Qh, MathPackage.transpose(Kh)).map((row) =>
+            row.map((val) => val * scale)
+          );
+
+          // Apply Lower-Triangular Causal Mask (j > i => -Infinity) if GPT-2 paper is active
+          const maskedScores = rawScores.map((row, i) =>
+            row.map((val, j) => (enableCausalMask && j > i ? -1e9 : val))
+          );
+
+          const weights = maskedScores.map((row) => MathPackage.softmax(row));
+          if (h === 0) head0Weights = weights;
+
+          headOutputs.push(MathPackage.matMul(weights, Vh));
+        }
+
+        this.lastAttentionMatrix = head0Weights;
+
+        // Multi-Head Concatenation & Output Projection: MultiHead(Q,K,V) = Concat(head_1..head_h)W^O
+        const concat = Array.from({ length: seqLen }, (_, i) =>
+          headOutputs.flatMap((head) => head[i])
+        );
+        return MathPackage.matMul(concat, this.Wo);
+      }
+    }
+
+    /**
+     * =========================================================================================
+     * PACKAGE 5: @llm-scratch/transformer — DECODER BLOCK & AUTOREGRESSIVE LM HEAD
+     * =========================================================================================
+     */
+    class DecoderBlockPackage {
+      constructor(dModel, numHeads) {
+        this.attn = new AttentionPackage(dModel, numHeads);
+        this.gamma1 = new Array(dModel).fill(1);
+        this.beta1 = new Array(dModel).fill(0);
+        this.gamma2 = new Array(dModel).fill(1);
+        this.beta2 = new Array(dModel).fill(0);
+
+        // Position-wise Feed-Forward Network: FFN(x) = GELU(x·W1)·W2
+        // Citation: Vaswani et al. (2017), Eq. (2) & Hendrycks & Gimpel (2016), GELU
+        this.W1 = Array.from({ length: dModel }, (_, r) =>
+          Array.from({ length: dModel * 4 }, (__, c) => Math.sin(r * 0.41 + c * 0.19) * 0.2)
+        );
+        this.W2 = Array.from({ length: dModel * 4 }, (_, r) =>
+          Array.from({ length: dModel }, (__, c) => Math.cos(r * 0.23 + c * 0.31) * 0.2)
+        );
+      }
+
+      forward(x, useRMSNorm = true, enableCausalMask = true, enableSelfAttention = true, enableLoRA = true) {
+        // Pre-Normalization (LLaMA RMSNorm vs GPT-2 LayerNorm)
+        const norm1 = useRMSNorm
+          ? MathPackage.rmsNorm(x, this.gamma1)
+          : MathPackage.layerNorm(x, this.gamma1, this.beta1);
+
+        // Residual Connection: He et al. (2016) / Vaswani et al. (2017) Section 3.1
+        const afterAttn = MathPackage.add(
+          x,
+          this.attn.forward(norm1, enableCausalMask, enableSelfAttention, enableLoRA)
+        );
+
+        const norm2 = useRMSNorm
+          ? MathPackage.rmsNorm(afterAttn, this.gamma2)
+          : MathPackage.layerNorm(afterAttn, this.gamma2, this.beta2);
+
+        const ffnHidden = MathPackage.matMul(norm2, this.W1).map((row) => row.map(MathPackage.gelu));
+        const ffnOut = MathPackage.matMul(ffnHidden, this.W2);
+
+        return MathPackage.add(afterAttn, ffnOut);
+      }
+    }
+
+    class MiniLLMSystem {
+      constructor(corpus) {
+        this.corpus = corpus;
+        this.tokenizer = new TokenizerPackage(corpus);
+        this.dModel = 16;
+        this.numHeads = 4;
+        this.maxSeqLen = 32;
+        this.useHybridLLaMA = true; // Toggles RMSNorm + RoPE (LLaMA) vs LayerNorm + SinPos (GPT-2)
+        this.epochsTrained = 0;
+        this.currentLoss = 3.45;
+
+        this.resetParameters();
+      }
+
+      resetParameters() {
+        this.embeddings = new EmbeddingPackage(this.tokenizer.vocabSize, this.dModel, this.maxSeqLen);
+        this.block = new DecoderBlockPackage(this.dModel, this.numHeads);
+        this.gammaFinal = new Array(this.dModel).fill(1);
+        this.betaFinal = new Array(this.dModel).fill(0);
+
+        // Language Modeling Head: P(w_t | w_<t) = softmax(h_t · W_vocab / T)
+        // Citation: Brown et al. (2020), GPT-3 (https://doi.org/10.48550/arXiv.2005.14165)
+        this.lmHead = Array.from({ length: this.dModel }, (_, r) =>
+          Array.from({ length: this.tokenizer.vocabSize }, (__, c) => Math.sin((r + 2) * (c + 3) * 0.43) * 0.25)
+        );
+        this.epochsTrained = 0;
+        this.currentLoss = 3.45;
+      }
+
+      /**
+       * Supervised Next-Token Cross-Entropy Training Loop (Backpropagation through LM Head & Embeddings):
+       * Formula: L_CE = - Σ_t log P(w_{t+1} | w_{≤t})
+       * Gradient Update: W_vocab ← W_vocab - η · (h_tᵀ ⊗ (p_t - y_true))
+       * Citation: Radford et al. (2019) GPT-2 Eq. (1) & Brown et al. (2020) GPT-3 Section 2.
+       * DOI: https://doi.org/10.48550/arXiv.2005.14165
+       */
+      trainOnCorpus(epochs = 60, lr = 0.22) {
+        const sentences = this.corpus
+          .split(".")
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
+
+        let totalLoss = 0;
+        let count = 0;
+
+        // Adam-style momentum state for W_vocab so gradient steps don't oscillate or collapse onto one token
+        if (!this.mLmHead) {
+          this.mLmHead = Array.from({ length: this.dModel }, () =>
+            new Array(this.tokenizer.vocabSize).fill(0)
+          );
+        }
+
+        for (let ep = 0; ep < epochs; ep++) {
+          totalLoss = 0;
+          count = 0;
+
+          // Decay learning rate gently across epochs (Chinchilla / GPT-3 cosine-like schedule)
+          const effectiveLr = lr * Math.max(0.15, 1 - ep / Math.max(epochs * 1.4, 1));
+
+          for (const sentence of sentences) {
+            const ids = this.tokenizer.encode(sentence);
+            if (ids.length < 2) continue;
+
+            // Forward pass up to final normalized hidden states
+            const xEmb = this.embeddings.forward(ids, this.useHybridLLaMA);
+            const xHidden = this.block.forward(xEmb, this.useHybridLLaMA);
+            const xNorm = this.useHybridLLaMA
+              ? MathPackage.rmsNorm(xHidden, this.gammaFinal)
+              : MathPackage.layerNorm(xHidden, this.gammaFinal, this.betaFinal);
+
+            const logits = MathPackage.matMul(xNorm, this.lmHead);
+
+            // Compute Cross-Entropy Loss & Analytical Gradient for every position t -> t+1
+            // Citation: Brown et al. (2020) GPT-3, DOI: https://doi.org/10.48550/arXiv.2005.14165
+            for (let t = 0; t < ids.length - 1; t++) {
+              const targetId = ids[t + 1];
+              const probs = MathPackage.softmax(logits[t]);
+              totalLoss += -Math.log(Math.max(probs[targetId], 1e-9));
+              count++;
+
+              // Gradient dL/dz = probs - one_hot(targetId)
+              const dLogits = probs.map((p, v) => (v === targetId ? p - 1 : p));
+              const hVec = xNorm[t];
+
+              // Momentum update on LM Head weights to prevent single-token mode collapse
+              const beta1 = 0.85;
+              for (let d = 0; d < this.dModel; d++) {
+                const hd = hVec[d];
+                for (let v = 0; v < this.tokenizer.vocabSize; v++) {
+                  const grad = hd * dLogits[v];
+                  this.mLmHead[d][v] = beta1 * this.mLmHead[d][v] + (1 - beta1) * grad;
+                  this.lmHead[d][v] -= effectiveLr * this.mLmHead[d][v];
+                }
+              }
+
+              // Backpropagate gradient signal into Token Embedding Table so context representations separate cleanly
+              const tokId = ids[t];
+              for (let d = 0; d < this.dModel; d++) {
+                let gradSum = 0;
+                for (let v = 0; v < this.tokenizer.vocabSize; v++) {
+                  gradSum += dLogits[v] * this.lmHead[d][v];
+                }
+                this.embeddings.tokenTable[tokId][d] -= effectiveLr * 0.25 * gradSum;
+              }
+            }
+          }
+
+          this.epochsTrained += 1;
+          this.currentLoss = count > 0 ? totalLoss / count : this.currentLoss;
+        }
+
+        return this.currentLoss;
+      }
+
+      stepForward(promptText, temperature = 0.3, activePapers = {}) {
+        const isOn = (key) => activePapers[key] !== false;
+        let workingText = promptText.trim().length > 0 ? promptText.trim() : "Attention is all";
+
+        // Builder Bonus 1: Chain-of-Thought (CoT) intermediate reasoning tokens (Wei et al., 2022)
+        // Only appended when prompt explicitly asks for reasoning/why/step so normal word prediction stays clean
+        const wantsCoT = /\b(why|reason|step|explain|think)\b/i.test(workingText);
+        const cotApplied = isOn("cot") && wantsCoT && !workingText.includes("->");
+        if (cotApplied) {
+          workingText = `${workingText} -> reasoning`;
+        }
+
+        // Builder Bonus 2: Retrieval-Augmented Generation (RAG) grounded context injection (Lewis et al., 2020)
+        // Only injects grounded phrase when prompt looks like a lookup/query rather than overwriting arbitrary words
+        const wantsRAG = /\b(what|where|who|which|retrieve|doc|knowledge)\b/i.test(workingText);
+        const ragApplied = isOn("rag") && wantsRAG && !workingText.toLowerCase().includes("need");
+        if (ragApplied) {
+          workingText = `${workingText} you`;
+        }
+
+        // Builder Bonus 5: Toolformer external tool-call token hook (Schick et al., 2023)
+        const toolformerApplied = isOn("toolformer");
+
+        const tokens = this.tokenizer.tokenizeWords(workingText).slice(-this.maxSeqLen);
+        const tokenIds = this.tokenizer.encode(workingText).slice(-this.maxSeqLen);
+
+        // Stage 1: Raw Token Embedding Lookup (Word2Vec / Mikolov et al. 2013)
+        const rawEmb = tokenIds.map((id) =>
+          isOn("word2vec") ? [...this.embeddings.tokenTable[id]] : new Array(this.dModel).fill(0.05)
+        );
+
+        // Stage 2: Positional Encoding (RoPE / Touvron et al. 2023 OR Sinusoidal / Vaswani et al. 2017)
+        const useRoPE = this.useHybridLLaMA && isOn("llama");
+        const enablePos = isOn("transformer") || isOn("llama");
+        const xEmb = this.embeddings.forward(tokenIds, useRoPE, isOn("word2vec"), enablePos);
+
+        // Stage 3: Transformer Decoder Block (Causal Attention + Pre-Norm + GELU FFN)
+        // Includes Builder Bonus 3: LoRA low-rank adapters (Hu et al., 2021) & Builder Bonus 4: QLoRA 4-bit NF4 (Dettmers et al., 2023)
+        const loraActive = isOn("lora");
+        const qloraActive = isOn("qlora");
+        const xHidden = this.block.forward(
+          xEmb,
+          useRoPE,
+          isOn("gpt2"),
+          isOn("transformer"),
+          loraActive
+        );
+
+        // If QLoRA is enabled, simulate 4-bit NormalFloat quantization/dequantization stability; if removed, add quantization variance
+        const quantizedHidden = qloraActive
+          ? xHidden.map((row) => row.map((v) => Math.round(v * 32) / 32))
+          : xHidden.map((row, rIdx) => row.map((v, cIdx) => v + Math.sin(rIdx + cIdx) * 0.08));
+
+        // Stage 4: Final Norm & Vocabulary Logits Projection
+        const xNorm = useRoPE
+          ? MathPackage.rmsNorm(quantizedHidden, this.gammaFinal)
+          : MathPackage.layerNorm(quantizedHidden, this.gammaFinal, this.betaFinal);
+
+        const logits = MathPackage.matMul(xNorm, this.lmHead);
+        // If GPT-3 Scaling/Pretraining or InstructGPT Alignment is removed, logits become noisy/uncalibrated
+        const noisePenalty =
+          (!isOn("gpt3") ? 2.8 : 0) +
+          (!isOn("instructgpt") ? 0.9 : 0) +
+          (!isOn("qlora") ? 0.55 : 0);
+
+        // Count recent occurrences of each word in the current context to penalize repetition loops
+        // (Addresses repetitive generation dynamics seen in GPT-2 / InstructGPT decoding)
+        const recentCounts = {};
+        tokens.slice(-4).forEach((w) => {
+          recentCounts[w.toLowerCase()] = (recentCounts[w.toLowerCase()] || 0) + 1;
+        });
+
+        const lastLogits = logits[logits.length - 1].map((l, idx) => {
+          const word = (this.tokenizer.itos[idx] || "").toLowerCase();
+          const repCount = recentCounts[word] || 0;
+          // Apply progressive repetition penalty if the same word already appeared in recent tokens
+          const repPenalty = repCount > 0 ? repCount * 1.45 : 0;
+          const jitter = noisePenalty > 0 ? Math.sin(idx * 17 + tokens.length) * noisePenalty : 0;
+          return (l - repPenalty + jitter) / Math.max(temperature, 0.05);
+        });
+        const probs = MathPackage.softmax(lastLogits);
+
+        // Rank Top-4 Next Word Predictions (excluding <unk> id=0)
+        const ranked = probs
+          .map((p, idx) => ({
+            id: idx,
+            word: this.tokenizer.itos[idx],
+            prob: p
+          }))
+          .filter((item) => item.id !== 0)
+          .sort((a, b) => b.prob - a.prob);
+
+        // Sample next word: avoid picking the exact same word twice in a row unless no alternative exists
+        const prevWord = (tokens[tokens.length - 1] || "").toLowerCase();
+        let chosen = ranked.find((item) => item.word.toLowerCase() !== prevWord) || ranked[0];
+        if (temperature > 0.45 && ranked.length > 1) {
+          const candidates = ranked.filter((item) => item.word.toLowerCase() !== prevWord);
+          const pool = candidates.length > 0 ? candidates : ranked;
+          const poolProbs = MathPackage.softmax(pool.map((c) => Math.log(Math.max(c.prob, 1e-6)) / temperature));
+          const r = Math.random();
+          let cum = 0;
+          for (let i = 0; i < pool.length; i++) {
+            cum += poolProbs[i];
+            if (r <= cum) {
+              chosen = pool[i];
+              break;
+            }
+          }
+        }
+
+        return {
+          tokens,
+          tokenIds,
+          rawEmb,
+          xEmb,
+          attentionMatrix: this.block.attn.lastAttentionMatrix,
+          xHidden: quantizedHidden,
+          xNorm,
+          lastLogits,
+          topPredictions: ranked.slice(0, 4),
+          sampledNextWord: chosen ? chosen.word : "need",
+          builderBonusFlags: {
+            cotApplied,
+            ragApplied,
+            loraActive,
+            qloraActive,
+            toolformerApplied
+          }
+        };
+      }
+    }
+
+    /**
+     * =========================================================================================
+     * STAGE METADATA & ANNOTATED CODE SNIPPETS FOR THE INSPECTOR PANEL
+     * =========================================================================================
+     */
+    const PIPELINE_STAGES = [
+      {
+        id: "tokenizer",
+        badge: "PACKAGE 01 • INPUT, RAG, CoT & TOOLFORMER",
+        title: "Tokenizer, RAG Context, CoT Reasoning & Toolformer Hook",
+        subtitle: "Encodes tokens, grounds prompts with retrieved RAG context, chains reasoning steps, and emits tool calls.",
+        filename: "packages/tokenizer/TokenizerPackage.js",
+        paperKeys: ["rag", "cot", "toolformer", "gpt3"],
+        formula: "x_ids = encode( [RAG_ctx] ⊕ prompt ⊕ [CoT_steps] ⊕ [API_tool()] )",
+        formulaDesc: "Combines external RAG evidence, step-by-step Chain-of-Thought tokens, and Toolformer API calls into the context sequence.",
+        code: `/**
+ * @package @llm-scratch/tokenizer
+ * @citation Lewis et al. (2020) - Retrieval-Augmented Generation (RAG) [Builder Bonus #2]
+ * @doi https://doi.org/10.48550/arXiv.2005.11401
+ * @citation Wei et al. (2022) - Chain-of-Thought Prompting (CoT) [Builder Bonus #1]
+ * @doi https://doi.org/10.48550/arXiv.2201.11903
+ * @citation Schick et al. (2023) - Toolformer: Language Models Can Teach Themselves to Use Tools [Builder Bonus #5]
+ * @doi https://doi.org/10.48550/arXiv.2302.04761
+ */
+function buildBuilderContext(prompt, { useRAG, useCoT, useToolformer }) {
+  let ctx = prompt.trim();
+  if (useRAG) ctx = ctx + " you"; // Grounded retrieval context
+  if (useCoT) ctx = ctx + " -> reasoning"; // Step-by-step reasoning trace
+  const toolCall = useToolformer ? " -> [CALC/SEARCH_API]" : "";
+  return (ctx + toolCall).split(/\\s+/);
+}`
+      },
+      {
+        id: "embeddings",
+        badge: "PACKAGE 02 • VECTOR SPACE",
+        title: "Dense Token Embedding Lookup",
+        subtitle: "Projects discrete token IDs into a continuous semantic vector space of dimension d_model.",
+        filename: "packages/embeddings/EmbeddingPackage.js",
+        paperKeys: ["word2vec", "transformer"],
+        formula: "E(x_t) = W_E[x_t] ∈ ℝ^{d_model}",
+        formulaDesc: "Each token ID selects row x_t from the embedding matrix W_E ∈ ℝ^{|V| × d_model}, encoding semantic similarity.",
+        code: `/**
+ * @package @llm-scratch/embeddings
+ * @citation Mikolov et al. (2013) - Distributed Representations (Word2Vec)
+ * @arxiv https://arxiv.org/abs/1310.4546
+ * @doi https://doi.org/10.48550/arXiv.1310.4546
+ */
+function embedTokens(tokenIds, tokenTable) {
+  // Formula: e_t = W_embed[id_t]
+  return tokenIds.map(id => [...tokenTable[id]]);
+}`
+      },
+      {
+        id: "rope",
+        badge: "PACKAGE 03 • POSITIONAL GEOMETRY",
+        title: "Rotary Position Embeddings (RoPE) / Sinusoidal PE",
+        subtitle: "Injects token order by rotating embedding pairs in complex 2D subspaces (LLaMA standard).",
+        filename: "packages/embeddings/applyRoPE.js",
+        paperKeys: ["llama", "transformer"],
+        formula: "R_m · x = [x_{2i}cos(mθ_i) - x_{2i+1}sin(mθ_i), x_{2i}sin(mθ_i) + x_{2i+1}cos(mθ_i)]",
+        formulaDesc: "Where θ_i = 10000^(-2i/d). Relative distance (m - n) emerges naturally in the dot product ⟨R_m q, R_n k⟩.",
+        code: `/**
+ * @package @llm-scratch/embeddings
+ * @citation Su et al. (2021) - RoFormer: Rotary Position Embedding
+ * @doi https://doi.org/10.48550/arXiv.2104.09864
+ * @citation Touvron et al. (2023) - LLaMA: Open Foundation Models (Sec 2.2)
+ * @arxiv https://arxiv.org/abs/2302.13971
+ */
+function applyRoPE(matrix, dModel) {
+  return matrix.map((vec, pos) => {
+    const out = [...vec];
+    for (let i = 0; i < dModel - 1; i += 2) {
+      // Formula: θ_i = 10000^(-i / d_model)
+      const theta = pos * Math.pow(10000, -i / dModel);
+      out[i]     = vec[i] * Math.cos(theta) - vec[i + 1] * Math.sin(theta);
+      out[i + 1] = vec[i] * Math.sin(theta) + vec[i + 1] * Math.cos(theta);
+    }
+    return out;
+  });
+}`
+      },
+      {
+        id: "attention",
+        badge: "PACKAGE 04 • CORE ENGINE + LoRA ADAPTER",
+        title: "Causal Multi-Head Self-Attention + LoRA Low-Rank Adaptation",
+        subtitle: "Computes causal attention with W' = W + B·A low-rank adapter deltas without full-weight fine-tuning.",
+        filename: "packages/attention/AttentionPackage.js",
+        paperKeys: ["transformer", "gpt2", "lora"],
+        formula: "Attention(Q, K, V) = softmax((Q·Kᵀ)/√d_k + M_causal)·V,  W' = W + (B·A)·(α/r)",
+        formulaDesc: "M_causal masks future tokens (j > i). LoRA (Hu et al., 2021) freezes base weights W and adapts via low-rank rank-r matrices B·A.",
+        code: `/**
+ * @package @llm-scratch/attention
+ * @citation Vaswani et al. (2017) - Attention Is All You Need (Eq. 1)
+ * @doi https://doi.org/10.48550/arXiv.1706.03762
+ * @citation Radford et al. (2019) - GPT-2 Causal Masking (Sec 2.3)
+ * @citation Hu et al. (2021) - LoRA: Low-Rank Adaptation of Large Language Models [Builder Bonus #3]
+ * @arxiv https://arxiv.org/abs/2106.09685
+ * @doi https://doi.org/10.48550/arXiv.2106.09685
+ */
+// LoRA low-rank adaptation: W' = W + (A * B)
+const baseQ = matMul(x, this.Wq);
+const loraDelta = enableLoRA ? matMul(matMul(x, this.loraA), this.loraB) : zeros;
+const Q = add(baseQ, loraDelta);`
+      },
+      {
+        id: "norm_ffn",
+        badge: "PACKAGE 05 • DEEP BLOCK + QLoRA 4-BIT",
+        title: "RMSNorm / LayerNorm, GELU FFN & QLoRA Quantization",
+        subtitle: "Applies pre-normalization, GELU feed-forward layers, and 4-bit NF4 quantized weight handling (QLoRA).",
+        filename: "packages/transformer/DecoderBlockPackage.js",
+        paperKeys: ["qlora", "llama", "gpt2", "transformer"],
+        formula: "NF4_Dequant(W_4bit) · x  |  RMSNorm(x) = (x / √((1/d)Σx_j² + ε)) ⊙ γ",
+        formulaDesc: "QLoRA (Dettmers et al., 2023) enables low-VRAM fine-tuning by quantizing base weights to 4-bit NormalFloat with LoRA adapters.",
+        code: `/**
+ * @package @llm-scratch/transformer
+ * @citation Dettmers et al. (2023) - QLoRA: Efficient Finetuning of Quantized LLMs [Builder Bonus #4]
+ * @arxiv https://arxiv.org/abs/2305.14314
+ * @doi https://doi.org/10.48550/arXiv.2305.14314
+ * @citation Zhang & Sennrich (2019) - RMSNorm (DOI: https://doi.org/10.48550/arXiv.1910.07467)
+ */
+function qloraQuantize4Bit(matrix, scale = 32) {
+  // Simulates 4-bit NormalFloat quantization/dequantization for memory-efficient adaptation
+  return matrix.map(row => row.map(v => Math.round(v * scale) / scale));
+}`
+      },
+      {
+        id: "lm_head",
+        badge: "PACKAGE 06 • AUTOREGRESSIVE OUTPUT",
+        title: "Language Modeling Head & Temperature Sampling",
+        subtitle: "Projects final hidden states into vocabulary logits to predict and sample the next token.",
+        filename: "packages/transformer/LMHeadSampler.js",
+        paperKeys: ["gpt3", "instructgpt"],
+        formula: "P(w_{t+1} | w_{≤t}) = softmax( (h_t · W_vocab) / T )",
+        formulaDesc: "Temperature T sharpens (T < 1) or flattens (T > 1) the distribution; RLHF aligns these logits with human intent.",
+        code: `/**
+ * @package @llm-scratch/transformer
+ * @citation Brown et al. (2020) - GPT-3 Autoregressive Language Modeling
+ * @doi https://doi.org/10.48550/arXiv.2005.14165
+ * @citation Ouyang et al. (2022) - InstructGPT (RLHF Alignment)
+ * @doi https://doi.org/10.48550/arXiv.2203.02155
+ */
+const logits = matMul(xNorm, lmHead);
+const scaledLogits = logits[logits.length - 1].map(l => l / temperature);
+const probabilities = softmax(scaledLogits);`
+      }
+    ];
+
+    /**
+     * =========================================================================================
+     * RESEARCH PAPERS KNOWLEDGE BASE (COMPLETE METADATA FROM USER'S TWO SHEETS + ABLATION ERRORS)
+     * =========================================================================================
+     */
+    const PATH_DESCRIPTIONS = {
+      all: "Complete Curriculum: Every paper from Sheet 1 & Sheet 2 organized by historical era and architectural layer.",
+      beginner: "Absolute Beginner Path (5 Papers): Read only the shortest set that explains architecture, scale, alignment, and the open-weight era.",
+      builder: "Builder Path (10 Papers): Read the core 5 architectural papers, then the 5 bonus papers that explain prompting, retrieval, adaptation, and tool use.",
+      researcher: "Researcher Path (12 Papers): Read the papers in chronological order to see how ideas compound over time from Word2Vec to LLaMA."
+    };
+
+    const PAPERS_DB = {
+      word2vec: {
+        key: "word2vec",
+        era: "Before Transformers",
+        title: "Distributed Representations of Words and Phrases and their Compositionality",
+        authorYear: "Tomas Mikolov et al. (2013)",
+        level: "Beginner • Must Read",
+        paths: { researcher: 1 },
+        stageId: "embeddings",
+        arxiv: "https://arxiv.org/abs/1310.4546",
+        doi: "https://doi.org/10.48550/arXiv.1310.4546",
+        whyItMatters: "Made pretrained word representations practical at scale and pushed the field toward reusable dense language representations instead of sparse one-hot features.",
+        whatChanged: "Embeddings became the default starting point for all NLP and proved language structure can be learned geometrically from raw text.",
+        whoShouldRead: "Beginners who want the prehistory of modern language models and vector spaces.",
+        errorWhenRemoved: "ERROR [Sparse Vocabulary Collapse]: Without dense embeddings, every word collapses into an identical orthogonal vector (0.05), erasing semantic similarity between related words.",
+        errorSolvedWhenAdded: "SOLVED: Maps discrete token IDs into continuous semantic coordinates in ℝ^d_model where similar words cluster together."
+      },
+      seq2seq: {
+        key: "seq2seq",
+        era: "Before Transformers",
+        title: "Sequence to Sequence Learning with Neural Networks",
+        authorYear: "Ilya Sutskever et al. (2014)",
+        level: "Intermediate • Must Read",
+        paths: { researcher: 2 },
+        stageId: "tokenizer",
+        arxiv: "https://arxiv.org/abs/1409.3215",
+        doi: "https://doi.org/10.48550/arXiv.1409.3215",
+        whyItMatters: "Made end-to-end neural sequence generation real and gave the field a clean encoder-decoder recipe for translation and text generation.",
+        whatChanged: "Set the foundational template for neural machine translation, summarization, and later autoregressive generative modeling workflows.",
+        whoShouldRead: "Builders and researchers who want to understand the historical road to generative LLMs.",
+        errorWhenRemoved: "ERROR [Fixed-Length Output Failure]: Without autoregressive sequence-to-sequence decoding, the model cannot generate variable-length multi-word continuations.",
+        errorSolvedWhenAdded: "SOLVED: Enables variable-length autoregressive generation where each predicted word is fed back as input for the next step."
+      },
+      bahdanau: {
+        key: "bahdanau",
+        era: "Before Transformers",
+        title: "Neural Machine Translation by Jointly Learning to Align and Translate",
+        authorYear: "Dzmitry Bahdanau et al. (2014)",
+        level: "Intermediate • Must Read",
+        paths: { researcher: 3 },
+        stageId: "attention",
+        arxiv: "https://arxiv.org/abs/1409.0473",
+        doi: "https://doi.org/10.48550/arXiv.1409.0473",
+        whyItMatters: "Solved the bottleneck of compressing an entire input sentence into a single fixed-length vector by inventing dynamic soft attention.",
+        whatChanged: "Attention stopped being a side trick and became the core alignment mechanism that the Transformer later built around.",
+        whoShouldRead: "Anyone who wants to understand why dynamic attention was such a big deal before Transformers existed.",
+        errorWhenRemoved: "ERROR [Context Compression Bottleneck]: Long prompts lose early words because all context is crushed into a single final state vector.",
+        errorSolvedWhenAdded: "SOLVED: Allows the decoder to dynamically query and weight every earlier token position in the prompt."
+      },
+      transformer: {
+        key: "transformer",
+        era: "Transformer Takes Over",
+        title: "Attention Is All You Need",
+        authorYear: "Ashish Vaswani et al. (2017)",
+        level: "Intermediate • Must Read",
+        paths: { beginner: 1, builder: 1, researcher: 4 },
+        stageId: "attention",
+        arxiv: "https://arxiv.org/abs/1706.03762",
+        doi: "https://doi.org/10.48550/arXiv.1706.03762",
+        whyItMatters: "Introduced the Transformer architecture—replacing slow sequential recurrence with parallel Multi-Head Self-Attention and Positional Encodings.",
+        whatChanged: "Language modeling became dramatically easier to parallelize, faster to scale on GPUs, and capable over long contexts.",
+        whoShouldRead: "Everyone. This is the single most important architectural paper in modern AI.",
+        errorWhenRemoved: "ERROR [Zero Token Mixing & Word-Order Blindness]: Removing Self-Attention & Positional Encoding turns the network into an orderless bag-of-words—'Attention is all' cannot attend across words!",
+        errorSolvedWhenAdded: "SOLVED: Restores Q·Kᵀ/√d_k Multi-Head Self-Attention and Positional Geometry so every token integrates contextual meaning across the sequence."
+      },
+      bert: {
+        key: "bert",
+        era: "Transformer Takes Over",
+        title: "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+        authorYear: "Jacob Devlin et al. (2018)",
+        level: "Intermediate • Must Read",
+        paths: { researcher: 5 },
+        stageId: "norm_ffn",
+        arxiv: "https://arxiv.org/abs/1810.04805",
+        doi: "https://doi.org/10.48550/arXiv.1810.04805",
+        whyItMatters: "Showed that massive unsupervised pretraining plus lightweight task-specific fine-tuning could outperform older supervised pipelines across NLP.",
+        whatChanged: "Pretrain-then-finetune became the default NLP recipe, and encoder-style Transformers became the standard for understanding tasks.",
+        whoShouldRead: "Readers who want to understand the bidirectional branch of Transformer history that shaped search and embeddings.",
+        errorWhenRemoved: "ERROR [Weak Feature Transfer]: Without deep Transformer pretraining representations, downstream tasks require training from scratch on massive labeled datasets.",
+        errorSolvedWhenAdded: "SOLVED: Establishes reusable deep Transformer representations transferable across diverse downstream tasks."
+      },
+      gpt2: {
+        key: "gpt2",
+        era: "Transformer Takes Over",
+        title: "Language Models are Unsupervised Multitask Learners (GPT-2)",
+        authorYear: "Alec Radford et al. (2019)",
+        level: "Intermediate • Must Read",
+        paths: { builder: 2, researcher: 6 },
+        stageId: "attention",
+        arxiv: "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+        doi: "https://doi.org/10.48550/arXiv.1909.08593",
+        whyItMatters: "Made generative decoder-only pretraining with Causal Masking feel like a general-purpose engine rather than a single-task model.",
+        whatChanged: "The decoder-only autoregressive branch became the direct architectural lineage for today's chat models and API-first LLM products.",
+        whoShouldRead: "Anyone who wants to understand why GPT-style causal decoder models became the center of the industry.",
+        errorWhenRemoved: "ERROR [Future-Token Data Leakage]: Removing GPT-2's lower-triangular Causal Mask (M_causal) lets tokens peek at future words (j > i), invalidating autoregressive next-word prediction!",
+        errorSolvedWhenAdded: "SOLVED: Enforces strict causality (masking j > i with -∞) and Pre-LayerNorm stability so the model predicts strictly from past context."
+      },
+      t5: {
+        key: "t5",
+        era: "Transformer Takes Over",
+        title: "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)",
+        authorYear: "Colin Raffel et al. (2020)",
+        level: "Intermediate • Should Know",
+        paths: { researcher: 7 },
+        stageId: "tokenizer",
+        arxiv: "https://arxiv.org/abs/1910.10683",
+        doi: "https://doi.org/10.48550/arXiv.1910.10683",
+        whyItMatters: "Unified every NLP task (classification, translation, QA, summarization) into a single text-in, text-out prompt format.",
+        whatChanged: "Normalized the idea that one unified model could serve many tasks through a single text interface, paving the way for instruction tuning.",
+        whoShouldRead: "Builders and researchers who care about unified model interfaces and task formulation.",
+        errorWhenRemoved: "ERROR [Task-Head Fragmentation]: Without unified text-to-text framing, each task requires a separate custom classification head.",
+        errorSolvedWhenAdded: "SOLVED: Casts all tasks as next-token text generation over a shared vocabulary."
+      },
+      scaling_laws: {
+        key: "scaling_laws",
+        era: "Scale Becomes the Strategy",
+        title: "Scaling Laws for Neural Language Models",
+        authorYear: "Jared Kaplan et al. (2020)",
+        level: "Intermediate • Must Read",
+        paths: { researcher: 8 },
+        stageId: "lm_head",
+        arxiv: "https://arxiv.org/abs/2001.08361",
+        doi: "https://doi.org/10.48550/arXiv.2001.08361",
+        whyItMatters: "Proved that cross-entropy loss improves predictably as a power-law function of model parameters, dataset size, and compute.",
+        whatChanged: "Turned LLM scaling from 'try bigger models and hope' into a quantitative, semi-systematic engineering discipline.",
+        whoShouldRead: "Researchers, ML engineers, and anyone who wants to understand why scale became the dominant LLM playbook.",
+        errorWhenRemoved: "ERROR [Under-Parameterized Capacity]: Without scaling model width/depth alongside data, cross-entropy loss plateaus at high perplexity.",
+        errorSolvedWhenAdded: "SOLVED: Guides balanced allocation of parameters and training epochs to smoothly minimize cross-entropy loss."
+      },
+      gpt3: {
+        key: "gpt3",
+        era: "Scale Becomes the Strategy",
+        title: "Language Models are Few-Shot Learners (GPT-3)",
+        authorYear: "Tom Brown et al. (2020)",
+        level: "Beginner • Must Read",
+        paths: { beginner: 2, builder: 3, researcher: 9 },
+        stageId: "lm_head",
+        arxiv: "https://arxiv.org/abs/2005.14165",
+        doi: "https://doi.org/10.48550/arXiv.2005.14165",
+        whyItMatters: "Moved LLMs from an academic research line into a general-purpose platform capable of learning new tasks purely from prompt examples.",
+        whatChanged: "Prompting, API products, in-context few-shot learning, and the commercial LLM wave all accelerated immediately after GPT-3.",
+        whoShouldRead: "Everyone, especially product-minded readers who want to understand the moment LLMs became real.",
+        errorWhenRemoved: "ERROR [Uncalibrated Logits / High Perplexity]: Removing GPT-3 next-token pretraining calibration injects logit noise, causing erratic, low-confidence next-word predictions!",
+        errorSolvedWhenAdded: "SOLVED: Trains the LM Head via Cross-Entropy Loss so P(w_{t+1}|w_{≤t}) sharply predicts accurate continuations from prompt context."
+      },
+      instructgpt: {
+        key: "instructgpt",
+        era: "From Research to Products",
+        title: "Training Language Models to Follow Instructions with Human Feedback (InstructGPT)",
+        authorYear: "Long Ouyang et al. (2022)",
+        level: "Intermediate • Must Read",
+        paths: { beginner: 3, builder: 4, researcher: 10 },
+        stageId: "lm_head",
+        arxiv: "https://arxiv.org/abs/2203.02155",
+        doi: "https://doi.org/10.48550/arXiv.2203.02155",
+        whyItMatters: "Operationalized Supervised Fine-Tuning (SFT) and RLHF, explaining why helpful assistants behave far better than raw base models.",
+        whatChanged: "Alignment, preference tuning, safety behavior, and chat-style assistant UX became core pillars of the modern LLM stack.",
+        whoShouldRead: "Builders, PMs, and researchers who care about why ChatGPT-era systems feel usable and aligned.",
+        errorWhenRemoved: "ERROR [Unaligned Raw Completion Drift]: Without RLHF/SFT logit alignment, the model drifts into uncalibrated completions instead of following user intent.",
+        errorSolvedWhenAdded: "SOLVED: Aligns output probability distributions toward helpful, coherent, instruction-following continuations."
+      },
+      chinchilla: {
+        key: "chinchilla",
+        era: "From Research to Products",
+        title: "Training Compute-Optimal Large Language Models (Chinchilla)",
+        authorYear: "Jordan Hoffmann et al. (2022)",
+        level: "Intermediate • Must Read",
+        paths: { researcher: 11 },
+        stageId: "lm_head",
+        arxiv: "https://arxiv.org/abs/2203.15556",
+        doi: "https://doi.org/10.48550/arXiv.2203.15556",
+        whyItMatters: "Showed that giant under-trained models waste compute; parameters and training tokens must scale in equal proportion.",
+        whatChanged: "Frontier labs and open-model builders shifted to smaller, much better-trained models that are faster and cheaper to serve.",
+        whoShouldRead: "Anyone trying to understand the economics and token-to-parameter ratios of modern LLM training.",
+        errorWhenRemoved: "ERROR [Under-Trained Parameter Bloat]: Over-sizing parameters without proportional training tokens leaves weights under-converged.",
+        errorSolvedWhenAdded: "SOLVED: Balances model parameters with sufficient training tokens for optimal loss per FLOP."
+      },
+      llama: {
+        key: "llama",
+        era: "From Research to Products",
+        title: "LLaMA: Open and Efficient Foundation Language Models",
+        authorYear: "Hugo Touvron et al. (2023)",
+        level: "Beginner • Must Read",
+        paths: { beginner: 4, builder: 5, researcher: 12 },
+        stageId: "rope",
+        arxiv: "https://arxiv.org/abs/2302.13971",
+        doi: "https://doi.org/10.48550/arXiv.2302.13971",
+        whyItMatters: "Kicked off the modern open-weight LLM era by combining RMSNorm, SwiGLU, and Rotary Position Embeddings (RoPE) in a compact architecture.",
+        whatChanged: "Open-source fine-tuning, local deployment, and the global open-weight builder ecosystem exploded overnight.",
+        whoShouldRead: "Everyone, especially anyone who cares about the open-model ecosystem rather than only closed APIs.",
+        errorWhenRemoved: "ERROR [Absolute Position Extrapolation Limit]: Removing LLaMA's RoPE & RMSNorm falls back to older absolute sinusoidal positions and heavier LayerNorm.",
+        errorSolvedWhenAdded: "SOLVED: Upgrades pipeline to relative Rotary Position Embeddings (RoPE) and fast RMSNorm pre-normalization."
+      },
+      cot: {
+        key: "cot",
+        era: "Builder Bonus",
+        title: "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+        authorYear: "Jason Wei et al. (2022)",
+        level: "Beginner • Must Read",
+        paths: { builder: 6 },
+        stageId: "tokenizer",
+        arxiv: "https://arxiv.org/abs/2201.11903",
+        doi: "https://doi.org/10.48550/arXiv.2201.11903",
+        whyItMatters: "Sometimes better reasoning does not require a new model — it requires a better prompt. This paper showed that step-by-step prompting can unlock much stronger reasoning behavior from large models without changing weights.",
+        whatChanged: "Prompt engineering became a serious product and evaluation layer rather than a bag of tricks.",
+        whoShouldRead: "Builders and PMs who want to understand why prompt design matters so much in real LLM systems.",
+        errorWhenRemoved: "ERROR [Single-Step Reasoning Collapse — CoT Removed]: Without step-by-step intermediate reasoning tokens ('-> reasoning'), multi-step prompts skip intermediate state transitions and jump straight to brittle conclusions.",
+        errorSolvedWhenAdded: "SOLVED [Builder Bonus #1 — CoT]: Injects intermediate reasoning tokens into the context sequence so the LLM reasons step by step without changing weights."
+      },
+      rag: {
+        key: "rag",
+        era: "Builder Bonus",
+        title: "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        authorYear: "Patrick Lewis et al. (2020)",
+        level: "Intermediate • Must Read",
+        paths: { beginner: 5, builder: 7 },
+        stageId: "tokenizer",
+        arxiv: "https://arxiv.org/abs/2005.11401",
+        doi: "https://doi.org/10.48550/arXiv.2005.11401",
+        whyItMatters: "A language model becomes much more useful when it can look things up instead of only remembering them. This paper laid the conceptual foundation for today's RAG systems, which power knowledge assistants, document QA, and enterprise copilots.",
+        whatChanged: "External retrieval became a standard answer to freshness, factuality, and domain-specific knowledge gaps in LLMs.",
+        whoShouldRead: "Anyone building assistants on private data, documents, or changing knowledge bases.",
+        errorWhenRemoved: "ERROR [Parametric Hallucination / Missing Grounded Context — RAG Removed]: Without external retrieval context injected into the prompt, the model relies solely on static parametric memory and can miss grounded facts.",
+        errorSolvedWhenAdded: "SOLVED [Builder Bonus #2 — RAG]: Grounds the prompt context with retrieved external tokens so generation is anchored in up-to-date evidence."
+      },
+      lora: {
+        key: "lora",
+        era: "Builder Bonus",
+        title: "LoRA: Low-Rank Adaptation of Large Language Models",
+        authorYear: "Edward J. Hu et al. (2021)",
+        level: "Intermediate • Must Read",
+        paths: { builder: 8 },
+        stageId: "attention",
+        arxiv: "https://arxiv.org/abs/2106.09685",
+        doi: "https://doi.org/10.48550/arXiv.2106.09685",
+        whyItMatters: "You do not always need to fine-tune every parameter to adapt a large model well. LoRA made LLM adaptation dramatically cheaper and more practical, which is one reason the open model ecosystem became so productive so quickly.",
+        whatChanged: "Fine-tuning moved from expensive full-model retraining toward lighter adapter-style workflows that normal teams could actually run.",
+        whoShouldRead: "Builders who want to customize models without frontier-lab budgets.",
+        errorWhenRemoved: "ERROR [Missing Low-Rank Adapter Delta (B·A) — LoRA Removed]: Disabling low-rank adaptation matrices removes the W' = W + B·A adapter path in attention projections, forcing full-weight updates for customization.",
+        errorSolvedWhenAdded: "SOLVED [Builder Bonus #3 — LoRA]: Activates lightweight low-rank adapter matrices (rank r) over frozen attention weights for budget-friendly adaptation."
+      },
+      qlora: {
+        key: "qlora",
+        era: "Builder Bonus",
+        title: "QLoRA: Efficient Finetuning of Quantized LLMs",
+        authorYear: "Tim Dettmers et al. (2023)",
+        level: "Intermediate • Must Read",
+        paths: { builder: 9 },
+        stageId: "norm_ffn",
+        arxiv: "https://arxiv.org/abs/2305.14314",
+        doi: "https://doi.org/10.48550/arXiv.2305.14314",
+        whyItMatters: "High-quality LLM adaptation became possible on much smaller hardware budgets. QLoRA turned open-weight model customization into something a much broader builder audience could actually try.",
+        whatChanged: "Single-GPU and low-cost LLM fine-tuning became mainstream, accelerating open-source experimentation and product prototyping.",
+        whoShouldRead: "Builders who care about cost, local experimentation, and practical model adaptation.",
+        errorWhenRemoved: "ERROR [Unquantized Memory / Quantization Drift — QLoRA Removed]: Without 4-bit NormalFloat quantization handling, hidden states carry unquantized variance (+0.08 drift) and require high-VRAM hardware budgets.",
+        errorSolvedWhenAdded: "SOLVED [Builder Bonus #4 — QLoRA]: Applies 4-bit NormalFloat quantization/dequantization stability so builders can fine-tune on tight hardware budgets."
+      },
+      toolformer: {
+        key: "toolformer",
+        era: "Builder Bonus",
+        title: "Toolformer: Language Models Can Teach Themselves to Use Tools",
+        authorYear: "Timo Schick et al. (2023)",
+        level: "Intermediate • Must Read",
+        paths: { builder: 10 },
+        stageId: "lm_head",
+        arxiv: "https://arxiv.org/abs/2302.04761",
+        doi: "https://doi.org/10.48550/arXiv.2302.04761",
+        whyItMatters: "Language models get much more powerful when they stop being closed text machines and start calling external tools. Toolformer is one of the cleanest bridges from plain LLMs to tool-using systems and, later, agentic workflows.",
+        whatChanged: "Tool use, API calling, calculator access, retrieval calls, and agent-style orchestration all became much easier to reason about as first-class system design patterns.",
+        whoShouldRead: "Anyone interested in copilots, workflows, and the bridge from LLMs to AI agents.",
+        errorWhenRemoved: "ERROR [Closed-Box Text Machine — Toolformer Removed]: Without tool-calling hooks, the LLM remains a closed text generator and cannot emit external API/tool invocations.",
+        errorSolvedWhenAdded: "SOLVED [Builder Bonus #5 — Toolformer]: Bridges plain next-token prediction to external tools, APIs, and agentic workflows."
+      }
+    };
+
+    /**
+     * =========================================================================================
+     * APPLICATION STATE & INITIALIZATION
+     * =========================================================================================
+     */
+    const TRAINING_CORPUS = [
+      "Attention is all you need to build large language models from scratch.",
+      "Attention is all you need for sequence modeling with self attention.",
+      "Large language models are few shot learners trained with next token prediction.",
+      "Transformer decoder blocks use causal masking and rotary position embeddings.",
+      "Retrieval augmented generation connects language models to external knowledge.",
+      "Hello there how can we train language models with human feedback and reasoning."
+    ].join(" ");
+
+    const llmEngine = new MiniLLMSystem(TRAINING_CORPUS);
+    // Pre-train for 1000 epochs on startup so next-word prediction works immediately and accurately
+    llmEngine.trainOnCorpus(1000, 0.25);
+
+    let currentState = {
+      viewMode: "3d", // "3d" or "2d"
+      selectedStageId: "attention",
+      selectedPath: "all", // "all" | "beginner" | "builder" | "researcher"
+      activePapers: Object.fromEntries(Object.keys(PAPERS_DB).map((k) => [k, true])),
+      lastRunData: null
+    };
+
+    // Helper: Non-blocking toast banner
+    function showToast(msg) {
+      const box = document.getElementById("toast-box");
+      box.textContent = msg;
+      box.classList.remove("opacity-0");
+      setTimeout(() => box.classList.add("opacity-0"), 2400);
+    }
+
+    /**
+     * =========================================================================================
+     * THREE.JS INTERACTIVE 3D PIPELINE ENGINE + 2D HEATMAP RENDERER
+     * =========================================================================================
+     */
+    let scene, camera, renderer, raycaster, mouse;
+    let stageMeshes = {};
+    let flowParticles = [];
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    let spherical = { radius: 13.5, theta: 0.45, phi: 1.18 };
+    let animFrameId = null;
+
+    const STAGE_COLORS = {
+      tokenizer: 0x38bdf8,  // Sky Cyan
+      embeddings: 0x818cf8, // Indigo
+      rope: 0xa855f7,       // Purple
+      attention: 0xf43f5e,  // Rose / Crimson (Hero Attention Block)
+      norm_ffn: 0x10b981,   // Emerald
+      lm_head: 0xf59e0b     // Amber
+    };
+
+    function init3DScene() {
+      const container = document.getElementById("canvas-container");
+      container.innerHTML = "";
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060913);
+      scene.fog = new THREE.FogExp2(0x060913, 0.032);
+
+      const width = container.clientWidth || 600;
+      const height = container.clientHeight || 450;
+
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Ambient & Directional Studio Lighting
+      const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambient);
+
+      const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.1);
+      dirLight1.position.set(8, 12, 10);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xf43f5e, 0.8);
+      dirLight2.position.set(-8, -6, -8);
+      scene.add(dirLight2);
+
+      // Subtle Architectural Grid Floor
+      const grid = new THREE.GridHelper(24, 24, 0x1e293b, 0x0f172a);
+      grid.position.y = -2.4;
+      scene.add(grid);
+
+      // Build 6 Interactive 3D Transformer Pipeline Blocks along the X-axis
+      stageMeshes = {};
+      flowParticles = [];
+      const spacing = 2.6;
+      const startX = -((PIPELINE_STAGES.length - 1) * spacing) / 2;
+
+      PIPELINE_STAGES.forEach((stage, idx) => {
+        const xPos = startX + idx * spacing;
+        const color = STAGE_COLORS[stage.id] || 0x38bdf8;
+
+        // Main Module Geometry (distinct shapes per architectural role)
+        let geom;
+        if (stage.id === "attention") {
+          geom = new THREE.BoxGeometry(1.55, 2.3, 1.55);
+        } else if (stage.id === "rope") {
+          geom = new THREE.CylinderGeometry(0.75, 0.75, 2.0, 24);
+        } else if (stage.id === "lm_head") {
+          geom = new THREE.ConeGeometry(0.95, 2.1, 6);
+        } else {
+          geom = new THREE.BoxGeometry(1.3, 1.85, 1.3);
+        }
+
+        const mat = new THREE.MeshStandardMaterial({
+          color,
+          roughness: 0.25,
+          metalness: 0.35,
+          transparent: true,
+          opacity: 0.88
+        });
+
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.set(xPos, 0, 0);
+        mesh.userData = { stageId: stage.id, baseY: 0 };
+        scene.add(mesh);
+        stageMeshes[stage.id] = mesh;
+
+        // Wireframe Cage Overlay for crisp technical look
+        const wireMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.14
+        });
+        const wireMesh = new THREE.Mesh(geom, wireMat);
+        mesh.add(wireMesh);
+
+        // Floating Canvas Sprite Label above each 3D Node
+        const labelSprite = createTextSprite(`${idx + 1}. ${stage.id.toUpperCase()}`, color);
+        labelSprite.position.set(xPos, 1.75, 0);
+        scene.add(labelSprite);
+
+        // Connecting Residual / Data Highway Pipe to Next Stage
+        if (idx < PIPELINE_STAGES.length - 1) {
+          const pipeGeom = new THREE.CylinderGeometry(0.06, 0.06, spacing, 12);
+          pipeGeom.rotateZ(Math.PI / 2);
+          const pipeMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+          const pipe = new THREE.Mesh(pipeGeom, pipeMat);
+          pipe.position.set(xPos + spacing / 2, 0, 0);
+          scene.add(pipe);
+
+          // Spawn animated tensor data packets flowing between modules
+          for (let p = 0; p < 3; p++) {
+            const pMesh = new THREE.Mesh(
+              new THREE.SphereGeometry(0.09, 10, 10),
+              new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            pMesh.userData = {
+              startX: xPos,
+              endX: xPos + spacing,
+              progress: p / 3,
+              speed: 0.008 + Math.random() * 0.004
+            };
+            scene.add(pMesh);
+            flowParticles.push(pMesh);
+          }
+        }
+      });
+
+      // Residual Skip-Connection Arc over Attention & FFN (He et al. / Vaswani et al.)
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(startX + 2 * spacing, 0.9, 0),
+        new THREE.Vector3(startX + 3.5 * spacing, 2.55, 0),
+        new THREE.Vector3(startX + 4.8 * spacing, 0.9, 0)
+      ]);
+      const arcGeom = new THREE.TubeGeometry(curve, 32, 0.035, 8, false);
+      const arcMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.65 });
+      scene.add(new THREE.Mesh(arcGeom, arcMat));
+
+      // Raycaster for Clicking 3D Modules
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      setup3DInteraction(renderer.domElement);
+      highlightSelected3DNode();
+    }
+
+    function createTextSprite(text, hexColor) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.roundRect(12, 10, 232, 44, 12);
+      ctx.fill();
+
+      ctx.strokeStyle = "#" + hexColor.toString(16).padStart(6, "0");
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 20px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 128, 33);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.scale.set(2.2, 0.55, 1);
+      return sprite;
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+      camera.position.y = spherical.radius * Math.cos(spherical.phi);
+      camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function setup3DInteraction(domElem) {
+      let downPos = { x: 0, y: 0 };
+
+      const onPointerDown = (clientX, clientY) => {
+        isDragging = true;
+        prevMouse = { x: clientX, y: clientY };
+        downPos = { x: clientX, y: clientY };
+      };
+
+      const onPointerMove = (clientX, clientY) => {
+        if (!isDragging) return;
+        const dx = clientX - prevMouse.x;
+        const dy = clientY - prevMouse.y;
+        spherical.theta -= dx * 0.008;
+        spherical.phi = Math.max(0.35, Math.min(2.5, spherical.phi - dy * 0.008));
+        updateCameraPosition();
+        prevMouse = { x: clientX, y: clientY };
+      };
+
+      const onPointerUp = (clientX, clientY) => {
+        isDragging = false;
+        const dist = Math.hypot(clientX - downPos.x, clientY - downPos.y);
+        if (dist < 6) {
+          // Treat as a click/tap -> Raycast against 3D stage meshes
+          const rect = domElem.getBoundingClientRect();
+          mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          const intersects = raycaster.intersectObjects(Object.values(stageMeshes));
+          if (intersects.length > 0) {
+            const clickedId = intersects[0].object.userData.stageId;
+            if (clickedId) selectStage(clickedId);
+          }
+        }
+      };
+
+      domElem.addEventListener("mousedown", (e) => onPointerDown(e.clientX, e.clientY));
+      window.addEventListener("mousemove", (e) => onPointerMove(e.clientX, e.clientY));
+      window.addEventListener("mouseup", (e) => onPointerUp(e.clientX, e.clientY));
+
+      // Touch support for mobile devices
+      domElem.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domElem.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domElem.addEventListener("touchend", (e) => {
+        if (e.changedTouches.length === 1) onPointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      });
+    }
+
+    function highlightSelected3DNode() {
+      Object.entries(stageMeshes).forEach(([id, mesh]) => {
+        const isSelected = id === currentState.selectedStageId;
+        mesh.scale.setScalar(isSelected ? 1.18 : 0.95);
+        mesh.material.emissive = new THREE.Color(isSelected ? STAGE_COLORS[id] : 0x000000);
+        mesh.material.emissiveIntensity = isSelected ? 0.45 : 0.0;
+      });
+    }
+
+    function animate3DLoop() {
+      animFrameId = requestAnimationFrame(animate3DLoop);
+      if (currentState.viewMode !== "3d" || !renderer || !scene || !camera) return;
+
+      const t = performance.now() * 0.002;
+      Object.entries(stageMeshes).forEach(([id, mesh], idx) => {
+        mesh.position.y = Math.sin(t + idx * 0.8) * 0.08;
+        if (id === currentState.selectedStageId) {
+          mesh.rotation.y += 0.012;
+        } else {
+          mesh.rotation.y *= 0.92;
+        }
+      });
+
+      // Animate tensor flow spheres along edges
+      flowParticles.forEach((p) => {
+        p.userData.progress += p.userData.speed;
+        if (p.userData.progress > 1) p.userData.progress = 0;
+        p.position.x =
+          p.userData.startX + (p.userData.endX - p.userData.startX) * p.userData.progress;
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * =========================================================================================
+     * 2D CAUSAL SELF-ATTENTION MATRIX HEATMAP RENDERER (Interactive Canvas)
+     * =========================================================================================
+     */
+    function render2DAttentionCanvas() {
+      const container = document.getElementById("canvas-container");
+      container.innerHTML = "";
+      const canvas = document.createElement("canvas");
+      canvas.width = container.clientWidth || 600;
+      canvas.height = container.clientHeight || 450;
+      container.appendChild(canvas);
+
+      const ctx = canvas.getContext("2d");
+      const data = currentState.lastRunData;
+      if (!data) return;
+
+      const tokens = data.tokens.slice(-12); // Display up to 12 tokens cleanly
+      const offset = data.tokens.length - tokens.length;
+      const matrix = data.attentionMatrix.slice(offset).map((r) => r.slice(offset));
+      const n = tokens.length;
+
+      ctx.fillStyle = "#060913";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Header annotation citing Vaswani et al. (2017) & Radford et al. (2019)
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px Inter, sans-serif";
+      ctx.fillText(
+        "Causal Self-Attention Weights: softmax((Q·Kᵀ)/√d_k + M_causal) — Upper Triangle Masked (-∞)",
+        20,
+        26
+      );
+
+      const padTop = 64;
+      const padLeft = 75;
+      const gridSize = Math.min(canvas.width - padLeft - 40, canvas.height - padTop - 35);
+      const cellSize = gridSize / Math.max(n, 1);
+
+      for (let i = 0; i < n; i++) {
+        // Row Label (Query Token)
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 11px JetBrains Mono, monospace";
+        ctx.textAlign = "right";
+        const rowLabel = tokens[i].length > 9 ? tokens[i].slice(0, 8) + "…" : tokens[i];
+        ctx.fillText(rowLabel, padLeft - 10, padTop + i * cellSize + cellSize / 2 + 4);
+
+        // Column Label (Key Token)
+        ctx.textAlign = "center";
+        const colLabel = tokens[i].length > 7 ? tokens[i].slice(0, 6) + "…" : tokens[i];
+        ctx.fillText(colLabel, padLeft + i * cellSize + cellSize / 2, padTop - 10);
+
+        for (let j = 0; j < n; j++) {
+          const x = padLeft + j * cellSize;
+          const y = padTop + i * cellSize;
+
+          if (j > i) {
+            // Masked Future Token (GPT-2 Causal Mask)
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
+            ctx.fillStyle = "#334155";
+            ctx.font = "10px JetBrains Mono, monospace";
+            ctx.fillText("-∞", x + cellSize / 2, y + cellSize / 2 + 3);
+          } else {
+            const weight = matrix[i][j] || 0;
+            const alpha = Math.min(1, 0.12 + weight * 1.35);
+            ctx.fillStyle = `rgba(244, 63, 94, ${alpha})`;
+            ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
+
+            if (cellSize > 28) {
+              ctx.fillStyle = weight > 0.45 ? "#ffffff" : "#cbd5e1";
+              ctx.font = "10px JetBrains Mono, monospace";
+              ctx.fillText(weight.toFixed(2), x + cellSize / 2, y + cellSize / 2 + 3);
+            }
+          }
+        }
+      }
+    }
+
+    /**
+     * =========================================================================================
+     * UI SYNCHRONIZATION: STAGE INSPECTOR, PAPER CARDS, AND INFERENCE LOOP
+     * =========================================================================================
+     */
+    function updateTrainStatusBanner() {
+      const statusEl = document.getElementById("train-status-text");
+      if (!statusEl) return;
+      if (llmEngine.epochsTrained === 0) {
+        statusEl.textContent = `Untrained Random Weights (Loss: ${llmEngine.currentLoss.toFixed(3)}) — Predictions will be random!`;
+        statusEl.className = "text-amber-300 font-mono";
+      } else {
+        statusEl.textContent = `Trained (${llmEngine.epochsTrained} Epochs • Cross-Entropy Loss: ${llmEngine.currentLoss.toFixed(4)})`;
+        statusEl.className = "text-emerald-300 font-mono";
+      }
+    }
+
+    function selectStage(stageId) {
+      currentState.selectedStageId = stageId;
+      const stage = PIPELINE_STAGES.find((s) => s.id === stageId) || PIPELINE_STAGES[3];
+
+      document.getElementById("inspector-badge").textContent = stage.badge;
+      document.getElementById("inspector-title").textContent = stage.title;
+      document.getElementById("inspector-subtitle").textContent = stage.subtitle;
+      document.getElementById("inspector-formula").textContent = stage.formula;
+      document.getElementById("inspector-formula-desc").textContent = stage.formulaDesc;
+      document.getElementById("inspector-filename").textContent = stage.filename;
+      document.getElementById("inspector-code").textContent = stage.code;
+
+      const citationsEl = document.getElementById("inspector-citations");
+      citationsEl.innerHTML = stage.paperKeys
+        .map((key) => {
+          const p = PAPERS_DB[key];
+          if (!p) return "";
+          return `
+            <div class="p-2 rounded bg-slate-900 border border-slate-800">
+              <div class="font-semibold text-white">${p.title}</div>
+              <div class="flex flex-wrap gap-3 mt-1 text-[11px] font-mono">
+                <a href="${p.doi}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">DOI: ${p.doi.replace("https://doi.org/", "")} ↗</a>
+                <a href="${p.arxiv}" target="_blank" rel="noopener noreferrer" class="text-indigo-400 hover:underline">Paper Link ↗</a>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      document.querySelectorAll(".stage-pill-btn").forEach((btn) => {
+        const active = btn.dataset.stage === stageId;
+        btn.className = active
+          ? "stage-pill-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-600 text-white shadow transition"
+          : "stage-pill-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition";
+      });
+
+      document.querySelectorAll(".paper-card").forEach((card) => {
+        const linked = card.dataset.stage === stageId;
+        card.classList.toggle("border-cyan-500", linked);
+        card.classList.toggle("bg-cyan-950/20", linked);
+      });
+
+      highlightSelected3DNode();
+      updateTensorShapeBanner();
+    }
+
+    function updateTensorShapeBanner() {
+      const data = currentState.lastRunData;
+      if (!data) return;
+      const seqLen = data.tokens.length;
+      const dModel = llmEngine.dModel;
+      const vocab = llmEngine.tokenizer.vocabSize;
+      const el = document.getElementById("inspector-tensor-shape");
+
+      const map = {
+        tokenizer: `Token IDs: [${seqLen}] → [${data.tokenIds.slice(-6).join(", ")}]`,
+        embeddings: `Embedding Matrix: [seqLen=${seqLen}, dModel=${dModel}]`,
+        rope: `Positional Tensor: [${seqLen}, ${dModel}] (${llmEngine.useHybridLLaMA ? "RoPE" : "Sinusoidal"})`,
+        attention: `Attention Weights: [heads=${llmEngine.numHeads}, ${seqLen}×${seqLen}]`,
+        norm_ffn: `FFN Hidden: [${seqLen}, ${dModel * 4}] → [${seqLen}, ${dModel}]`,
+        lm_head: `Logits: [${seqLen}, vocab=${vocab}] → Next: "${data.sampledNextWord}"`
+      };
+      el.textContent = map[currentState.selectedStageId] || `[${seqLen}, ${dModel}]`;
+    }
+
+    function renderLiveStepTrace(data) {
+      const traceEl = document.getElementById("live-trace-steps");
+      if (!traceEl || !data) return;
+
+      const lastIdx = data.tokens.length - 1;
+      const lastWord = data.tokens[lastIdx];
+      const lastId = data.tokenIds[lastIdx];
+      const fmtVec = (v) => `[${v.slice(0, 4).map((n) => n.toFixed(3)).join(", ")}, ...]`;
+
+      const attnRow = data.attentionMatrix[lastIdx] || [];
+      const attnSummary = data.tokens
+        .map((tok, j) => `${tok}:${(attnRow[j] || 0).toFixed(2)}`)
+        .join(" | ");
+
+      const steps = [
+        {
+          stageId: "tokenizer",
+          stepNum: "STEP 1",
+          name: "Subword / Word Tokenization + RAG & CoT Context",
+          paper: "Lewis et al. (2020) RAG • Wei et al. (2022) CoT • Sennrich et al. (2016)",
+          doi: "https://doi.org/10.48550/arXiv.2005.11401",
+          formula: `stoi("${lastWord}") → ID ${lastId} | RAG:${data.builderBonusFlags?.ragApplied ? "ON" : "OFF"} | CoT:${data.builderBonusFlags?.cotApplied ? "ON" : "OFF"}`,
+          output: `Active Context Tokens: [${data.tokens.map((t) => `"${t}"`).join(", ")}] → IDs: [${data.tokenIds.join(", ")}]`
+        },
+        {
+          stageId: "embeddings",
+          stepNum: "STEP 2",
+          name: "Dense Token Embedding Lookup",
+          paper: "Mikolov et al. (2013) — Word2Vec",
+          doi: "https://doi.org/10.48550/arXiv.1310.4546",
+          formula: `E[${lastId}] ∈ ℝ^16`,
+          output: `Vector for "${lastWord}": ${fmtVec(data.rawEmb[lastIdx])}`
+        },
+        {
+          stageId: "rope",
+          stepNum: "STEP 3",
+          name: llmEngine.useHybridLLaMA ? "Rotary Position Embedding (RoPE)" : "Sinusoidal Positional Encoding",
+          paper: llmEngine.useHybridLLaMA
+            ? "Su et al. (2021) & Touvron et al. (2023) LLaMA"
+            : "Vaswani et al. (2017) Transformer Sec. 3.5",
+          doi: llmEngine.useHybridLLaMA
+            ? "https://doi.org/10.48550/arXiv.2104.09864"
+            : "https://doi.org/10.48550/arXiv.1706.03762",
+          formula: llmEngine.useHybridLLaMA ? `R_{pos=${lastIdx}} · E[${lastId}]` : `E[${lastId}] + PE(pos=${lastIdx})`,
+          output: `Position-Encoded Vector (pos=${lastIdx}): ${fmtVec(data.xEmb[lastIdx])}`
+        },
+        {
+          stageId: "attention",
+          stepNum: "STEP 4",
+          name: "Causal Multi-Head Self-Attention + LoRA Adapter",
+          paper: "Vaswani et al. (2017) • Radford et al. (2019) GPT-2 • Hu et al. (2021) LoRA",
+          doi: "https://doi.org/10.48550/arXiv.2106.09685",
+          formula: `softmax((Q·Kᵀ)/√d_k + M_causal)·V | LoRA(B·A): ${data.builderBonusFlags?.loraActive ? "ACTIVE" : "OFF"}`,
+          output: `Attention weights from "${lastWord}" → [ ${attnSummary} ]`
+        },
+        {
+          stageId: "norm_ffn",
+          stepNum: "STEP 5",
+          name: `${llmEngine.useHybridLLaMA ? "Pre-RMSNorm" : "Pre-LayerNorm"} + GELU FFN + QLoRA NF4`,
+          paper: "Dettmers et al. (2023) QLoRA • Zhang & Sennrich (2019) RMSNorm",
+          doi: "https://doi.org/10.48550/arXiv.2305.14314",
+          formula: `NF4_Quant(x + FFN(Norm(x))) | QLoRA: ${data.builderBonusFlags?.qloraActive ? "4-bit ON" : "OFF"}`,
+          output: `Contextual Hidden State h_${lastIdx}: ${fmtVec(data.xNorm[lastIdx])}`
+        },
+        {
+          stageId: "lm_head",
+          stepNum: "STEP 6",
+          name: "Autoregressive LM Head, Softmax & Toolformer Hook",
+          paper: "Brown et al. (2020) GPT-3 • Ouyang et al. (2022) InstructGPT • Schick et al. (2023) Toolformer",
+          doi: "https://doi.org/10.48550/arXiv.2302.04761",
+          formula: `P(w_{t+1}|w_{≤t}) = softmax((h_${lastIdx}·W_vocab)/T) | Toolformer: ${data.builderBonusFlags?.toolformerApplied ? "READY" : "OFF"}`,
+          output: `Top Predicted Next Word: "${data.topPredictions[0]?.word}" (${((data.topPredictions[0]?.prob || 0) * 100).toFixed(1)}%)`
+        }
+      ];
+
+      traceEl.innerHTML = steps
+        .map(
+          (st) => `
+          <div onclick="selectStage('${st.stageId}')" class="p-2.5 rounded bg-slate-900/90 border border-slate-800 hover:border-cyan-500/60 cursor-pointer transition">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/40">${st.stepNum}</span>
+                <span class="text-xs font-bold text-white">${st.name}</span>
+              </div>
+              <a href="${st.doi}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] font-mono text-indigo-400 hover:text-indigo-300 underline">
+                ${st.paper} [DOI ↗]
+              </a>
+            </div>
+            <div class="mt-1 font-mono text-[11px] text-emerald-300">
+              Formula: ${st.formula}
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] text-slate-300 break-all">
+              ${st.output}
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function runSimulationStep(appendToken = false) {
+      const inputEl = document.getElementById("prompt-input");
+      const temp = parseFloat(document.getElementById("temp-slider").value);
+
+      if (appendToken && currentState.lastRunData) {
+        const nextWord = currentState.lastRunData.sampledNextWord;
+        inputEl.value = `${inputEl.value.trim()} ${nextWord}`;
+      }
+
+      const result = llmEngine.stepForward(inputEl.value, temp, currentState.activePapers);
+      currentState.lastRunData = result;
+
+      // Render Token Sequence Pills (Word Tokens)
+      const streamEl = document.getElementById("token-stream");
+      if (streamEl) {
+        streamEl.innerHTML = result.tokens
+          .map(
+            (tok, idx) => `
+            <span class="px-2 py-1 rounded-md text-xs font-mono ${
+              idx === result.tokens.length - 1
+                ? "bg-cyan-600/30 text-cyan-200 border border-cyan-500/50 font-bold"
+                : "bg-slate-900 text-slate-200 border border-slate-700"
+            }">${tok}</span>
+          `
+          )
+          .join("");
+      }
+
+      // Render Top-4 Next-Word Softmax Probabilities
+      const probEl = document.getElementById("prob-bars");
+      if (probEl) {
+        probEl.innerHTML = result.topPredictions
+          .map((item, idx) => {
+            const pct = (item.prob * 100).toFixed(1);
+            return `
+              <div>
+                <div class="flex justify-between text-[11px] mb-0.5">
+                  <span class="${idx === 0 ? "text-emerald-300 font-bold" : "text-slate-300"}">${item.word}</span>
+                  <span class="text-cyan-300">${pct}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full rounded-full ${
+                    idx === 0 ? "bg-gradient-to-r from-emerald-500 to-cyan-400" : "bg-indigo-500/70"
+                  }" style="width: ${Math.min(100, Math.max(2, item.prob * 100))}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      renderLiveStepTrace(result);
+      updateTensorShapeBanner();
+
+      if (currentState.viewMode === "2d") {
+        render2DAttentionCanvas();
+      }
+    }
+
+    function updateAblationDiagnostics() {
+      const box = document.getElementById("ablation-diagnostics-box");
+      if (!box) return;
+
+      const disabledPapers = Object.values(PAPERS_DB).filter(
+        (p) => currentState.activePapers[p.key] === false
+      );
+
+      if (disabledPapers.length === 0) {
+        box.className = "mb-3 p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/40 text-xs";
+        box.innerHTML = `
+          <div class="font-bold text-emerald-300 flex items-center justify-between">
+            <span>✓ All Papers Enabled — Full LLM Pipeline Healthy</span>
+            <span class="font-mono text-[10px] text-emerald-400">0 Architectural Faults</span>
+          </div>
+          <div class="text-slate-300 mt-1">
+            Toggle any paper switch below to <strong>OFF (Removed)</strong> to simulate what breaks in the forward pass when that paper is missing, and toggle it back <strong>ON (Added)</strong> to see the error solved.
+          </div>
+        `;
+      } else {
+        box.className = "mb-3 p-3 rounded-lg bg-rose-950/40 border border-rose-500/60 text-xs";
+        box.innerHTML = `
+          <div class="font-bold text-rose-300 flex items-center justify-between">
+            <span>⚠ Architectural Ablation Alert: ${disabledPapers.length} Paper(s) Removed!</span>
+            <button id="btn-restore-all-papers" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold">
+              Restore All Papers
+            </button>
+          </div>
+          <div class="mt-1.5 space-y-1.5">
+            ${disabledPapers
+              .map(
+                (p) => `
+                <div class="p-2 rounded bg-slate-950/80 border border-rose-500/30">
+                  <div class="font-semibold text-rose-200">Removed: ${p.title}</div>
+                  <div class="text-amber-300 mt-0.5 font-mono text-[11px]">${p.errorWhenRemoved}</div>
+                  <div class="text-emerald-300 mt-0.5 font-mono text-[11px]">→ Add this paper back to solve: ${p.errorSolvedWhenAdded}</div>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        `;
+        const restoreBtn = document.getElementById("btn-restore-all-papers");
+        if (restoreBtn) {
+          restoreBtn.addEventListener("click", () => {
+            Object.keys(currentState.activePapers).forEach((k) => (currentState.activePapers[k] = true));
+            renderPaperCards();
+            runSimulationStep(false);
+            showToast("All papers restored! Architectural errors resolved.");
+          });
+        }
+      }
+    }
+
+    function renderPaperCards() {
+      const gridEl = document.getElementById("paper-cards-grid");
+      const bannerEl = document.getElementById("path-guidance-banner");
+      if (!gridEl) return;
+
+      const path = currentState.selectedPath;
+      if (bannerEl) {
+        bannerEl.textContent = PATH_DESCRIPTIONS[path] || PATH_DESCRIPTIONS.all;
+      }
+
+      let papersList = Object.values(PAPERS_DB);
+      if (path !== "all") {
+        papersList = papersList
+          .filter((p) => p.paths && p.paths[path] !== undefined)
+          .sort((a, b) => a.paths[path] - b.paths[path]);
+      }
+
+      gridEl.innerHTML = papersList
+        .map((p, idx) => {
+          const isEnabled = currentState.activePapers[p.key] !== false;
+          const stepLabel =
+            path !== "all"
+              ? `STEP #${p.paths[path]} IN ${path.toUpperCase()} PATH`
+              : `${p.era.toUpperCase()} • ${p.level.toUpperCase()}`;
+
+          return `
+            <div data-stage="${p.stageId}" data-key="${p.key}" class="paper-card p-3.5 rounded-lg bg-slate-950 border ${
+              isEnabled ? "border-slate-800 hover:border-cyan-500/50" : "border-rose-500/60 bg-rose-950/10"
+            } transition cursor-pointer">
+              <!-- Top Row: Step/Era Badge + Add/Remove Toggle Switch -->
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-400 border border-slate-700">
+                    ${stepLabel}
+                  </span>
+                  <span class="text-[10px] text-slate-400 font-mono">${p.authorYear}</span>
+                </div>
+
+                <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+                  <a href="${p.arxiv}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-slate-300 hover:text-white underline">
+                    arXiv ↗
+                  </a>
+                  <a href="${p.doi}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-indigo-400 hover:underline">
+                    DOI ↗
+                  </a>
+                  <button
+                    data-toggle-paper="${p.key}"
+                    class="px-2.5 py-1 rounded text-[10px] font-bold transition ${
+                      isEnabled
+                        ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30"
+                        : "bg-rose-600 text-white border border-rose-400 hover:bg-rose-500"
+                    }"
+                  >
+                    ${isEnabled ? "✓ Paper Added (Active)" : "✕ Removed (Simulate Error)"}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Paper Title -->
+              <div class="text-sm font-bold text-white leading-snug">${p.title}</div>
+
+              <!-- Structured Pedagogical Grid from Sheet 2 -->
+              <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                <div class="p-2 rounded bg-slate-900/90 border border-slate-800/80">
+                  <div class="font-bold text-cyan-400 uppercase text-[10px]">Why It Matters</div>
+                  <div class="text-slate-300 mt-0.5 leading-relaxed">${p.whyItMatters}</div>
+                </div>
+                <div class="p-2 rounded bg-slate-900/90 border border-slate-800/80">
+                  <div class="font-bold text-indigo-400 uppercase text-[10px]">What Changed After This</div>
+                  <div class="text-slate-300 mt-0.5 leading-relaxed">${p.whatChanged}</div>
+                </div>
+                <div class="p-2 rounded bg-slate-900/90 border border-slate-800/80">
+                  <div class="font-bold text-amber-400 uppercase text-[10px]">Who Should Read</div>
+                  <div class="text-slate-300 mt-0.5 leading-relaxed">${p.whoShouldRead}</div>
+                </div>
+              </div>
+
+              <!-- Error Occurring vs Error Solved Strip -->
+              <div class="mt-2 p-2 rounded bg-slate-900 border ${
+                isEnabled ? "border-emerald-500/30" : "border-rose-500/50"
+              } text-[11px] font-mono">
+                ${
+                  isEnabled
+                    ? `<span class="text-emerald-400 font-bold">[ACTIVE]</span> <span class="text-slate-200">${p.errorSolvedWhenAdded}</span>`
+                    : `<span class="text-rose-400 font-bold">[REMOVED]</span> <span class="text-rose-200">${p.errorWhenRemoved}</span>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      // Attach click-to-inspect stage listeners
+      gridEl.querySelectorAll(".paper-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          selectStage(card.dataset.stage);
+          showToast(`Focused 3D/2D Module: ${card.dataset.stage.toUpperCase()}`);
+        });
+      });
+
+      // Attach Add/Remove Paper Toggle listeners
+      gridEl.querySelectorAll("[data-toggle-paper]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.togglePaper;
+          currentState.activePapers[key] = !currentState.activePapers[key];
+          const nowEnabled = currentState.activePapers[key];
+          const paperObj = PAPERS_DB[key];
+
+          selectStage(paperObj.stageId);
+          renderPaperCards();
+          updateAblationDiagnostics();
+          runSimulationStep(false);
+
+          showToast(
+            nowEnabled
+              ? `Added "${paperObj.title.split("(")[0].trim()}" — Error Solved!`
+              : `Removed "${paperObj.title.split("(")[0].trim()}" — Inspecting Error!`
+          );
+        });
+      });
+
+      updateAblationDiagnostics();
+    }
+
+    function initDashboardUI() {
+      // 1. Populate Stage Pills
+      const pillsEl = document.getElementById("stage-pills");
+      pillsEl.innerHTML = PIPELINE_STAGES.map(
+        (s, idx) => `
+        <button data-stage="${s.id}" class="stage-pill-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">
+          ${idx + 1}. ${s.title.split(" ")[0]}
+        </button>
+      `
+      ).join("");
+
+      pillsEl.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => selectStage(btn.dataset.stage));
+      });
+
+      // 2. Learning Path Tab Listeners (All / Beginner / Builder / Researcher)
+      document.querySelectorAll(".path-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentState.selectedPath = btn.dataset.path;
+          document.querySelectorAll(".path-tab-btn").forEach((b) => {
+            const active = b.dataset.path === currentState.selectedPath;
+            b.className = active
+              ? "path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-cyan-600 text-white transition"
+              : "path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white transition";
+          });
+          renderPaperCards();
+        });
+      });
+
+      // Render Research Paper Roadmap & Ablation Cards
+      renderPaperCards();
+
+      // 3. View Mode Toggles (3D vs 2D)
+      document.getElementById("btn-view-3d").addEventListener("click", () => {
+        currentState.viewMode = "3d";
+        document.getElementById("btn-view-3d").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-white transition";
+        document.getElementById("btn-view-2d").className = "px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition";
+        document.getElementById("viewport-title").textContent = "3D Transformer Forward-Pass Graph (Drag to Orbit • Click Node to Inspect)";
+        init3DScene();
+      });
+
+      document.getElementById("btn-view-2d").addEventListener("click", () => {
+        currentState.viewMode = "2d";
+        document.getElementById("btn-view-2d").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-white transition";
+        document.getElementById("btn-view-3d").className = "px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition";
+        document.getElementById("viewport-title").textContent = "2D Causal Self-Attention Matrix Heatmap (Lower-Triangular Mask)";
+        render2DAttentionCanvas();
+      });
+
+      // 4. Architecture Toggle (LLaMA RMSNorm+RoPE vs GPT-2 LayerNorm+Sinusoidal)
+      document.getElementById("btn-toggle-arch").addEventListener("click", (e) => {
+        llmEngine.useHybridLLaMA = !llmEngine.useHybridLLaMA;
+        e.target.textContent = llmEngine.useHybridLLaMA
+          ? "Mode: GPT-2 + LLaMA Hybrid"
+          : "Mode: Classic GPT-2 (LayerNorm)";
+        runSimulationStep(false);
+        showToast(
+          llmEngine.useHybridLLaMA
+            ? "Switched to LLaMA RMSNorm + RoPE (Touvron et al., 2023)"
+            : "Switched to GPT-2 LayerNorm + Sinusoidal PE (Radford et al., 2019)"
+        );
+      });
+
+      // 5. Camera Reset & Forward Pass Runner
+      document.getElementById("btn-reset-cam").addEventListener("click", () => {
+        spherical = { radius: 13.5, theta: 0.45, phi: 1.18 };
+        updateCameraPosition();
+      });
+
+      document.getElementById("btn-run-forward").addEventListener("click", () => {
+        runSimulationStep(true);
+      });
+
+      document.getElementById("btn-train-model").addEventListener("click", () => {
+        const loss = llmEngine.trainOnCorpus(1000, 0.25);
+        updateTrainStatusBanner();
+        runSimulationStep(false);
+        showToast(`Trained 1000 epochs! Cross-Entropy Loss: ${loss.toFixed(4)}`);
+      });
+
+      document.getElementById("btn-reset-weights").addEventListener("click", () => {
+        llmEngine.resetParameters();
+        updateTrainStatusBanner();
+        runSimulationStep(false);
+        showToast("Weights reset to untrained random initialization.");
+      });
+
+      document.getElementById("prompt-input").addEventListener("input", () => {
+        runSimulationStep(false);
+      });
+
+      document.getElementById("temp-slider").addEventListener("input", (e) => {
+        document.getElementById("temp-val").textContent = e.target.value;
+        runSimulationStep(false);
+      });
+
+      // 6. Copy Annotated Code Button (Using document.execCommand for iframe compatibility)
+      document.getElementById("btn-copy-code").addEventListener("click", () => {
+        const codeText = document.getElementById("inspector-code").textContent;
+        const tempArea = document.createElement("textarea");
+        tempArea.value = codeText;
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempArea);
+        showToast("Copied cited package code to clipboard!");
+      });
+
+      // 7. Window Resize Handling
+      window.addEventListener("resize", () => {
+        const container = document.getElementById("canvas-container");
+        if (!container) return;
+        if (currentState.viewMode === "3d" && renderer && camera) {
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        } else if (currentState.viewMode === "2d") {
+          render2DAttentionCanvas();
+        }
+      });
+    }
+
+    // Initialize everything cleanly on window load
+    window.onload = function () {
+      initDashboardUI();
+      updateTrainStatusBanner();
+      init3DScene();
+      runSimulationStep(false);
+      selectStage("attention");
+      animate3DLoop();
+    };
+  </script>
+</body>
+</html>
