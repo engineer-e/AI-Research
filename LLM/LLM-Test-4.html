@@ -1821,7 +1821,10 @@ const probabilities = softmax(scaledLogits);`
     let flowParticles = [];
     let isDragging = false;
     let prevMouse = { x: 0, y: 0 };
-    let spherical = { radius: 13.5, theta: 0.45, phi: 1.18 };
+    const PIPELINE_SPACING = 2.6;
+    const CAMERA_MIN_RADIUS = 17.5;
+    const CAMERA_FOV = 45;
+    let spherical = { radius: CAMERA_MIN_RADIUS, theta: 0.45, phi: 1.18 };
     let animFrameId = null;
 
     const STAGE_COLORS = {
@@ -1832,6 +1835,23 @@ const probabilities = softmax(scaledLogits);`
       norm_ffn: 0x10b981,   // Emerald
       lm_head: 0xf59e0b     // Amber
     };
+
+    const STAGE_DISPLAY_LABELS = {
+      tokenizer: "1. TOKENIZE",
+      embeddings: "2. EMBED",
+      rope: "3. POSITION",
+      attention: "4. ATTENTION",
+      norm_ffn: "5. FEED-FORWARD",
+      lm_head: "6. PREDICT"
+    };
+
+    function pipelineCameraRadius(aspect) {
+      const safeAspect = Math.max(Number.isFinite(aspect) ? aspect : 1, 0.1);
+      const halfPipelineWidth = ((PIPELINE_STAGES.length - 1) * PIPELINE_SPACING) / 2 + 1.3;
+      const verticalFov = CAMERA_FOV * Math.PI / 180;
+      const fitRadius = (halfPipelineWidth * 1.12) / (Math.tan(verticalFov / 2) * safeAspect);
+      return Math.max(CAMERA_MIN_RADIUS, fitRadius);
+    }
 
     function init3DScene() {
       const container = document.getElementById("canvas-container");
@@ -1844,7 +1864,8 @@ const probabilities = softmax(scaledLogits);`
       const width = container.clientWidth || 600;
       const height = container.clientHeight || 450;
 
-      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.1, 100);
+      spherical.radius = pipelineCameraRadius(camera.aspect);
       updateCameraPosition();
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1872,17 +1893,16 @@ const probabilities = softmax(scaledLogits);`
       // Build 6 Interactive 3D Transformer Pipeline Blocks along the X-axis
       stageMeshes = {};
       flowParticles = [];
-      const spacing = 2.6;
-      const startX = -((PIPELINE_STAGES.length - 1) * spacing) / 2;
+      const startX = -((PIPELINE_STAGES.length - 1) * PIPELINE_SPACING) / 2;
 
       PIPELINE_STAGES.forEach((stage, idx) => {
-        const xPos = startX + idx * spacing;
+        const xPos = startX + idx * PIPELINE_SPACING;
         const color = STAGE_COLORS[stage.id] || 0x38bdf8;
 
         // Main Module Geometry (distinct shapes per architectural role)
         let geom;
         if (stage.id === "attention") {
-          geom = new THREE.BoxGeometry(1.55, 2.3, 1.55);
+          geom = new THREE.BoxGeometry(1.45, 2.1, 1.45);
         } else if (stage.id === "rope") {
           geom = new THREE.CylinderGeometry(0.75, 0.75, 2.0, 24);
         } else if (stage.id === "lm_head") {
@@ -1910,23 +1930,23 @@ const probabilities = softmax(scaledLogits);`
           color: 0xffffff,
           wireframe: true,
           transparent: true,
-          opacity: 0.14
+          opacity: 0.09
         });
         const wireMesh = new THREE.Mesh(geom, wireMat);
         mesh.add(wireMesh);
 
         // Floating Canvas Sprite Label above each 3D Node
-        const labelSprite = createTextSprite(`${idx + 1}. ${stage.id.toUpperCase()}`, color);
+        const labelSprite = createTextSprite(STAGE_DISPLAY_LABELS[stage.id], color);
         labelSprite.position.set(xPos, 1.75, 0);
         scene.add(labelSprite);
 
         // Connecting Residual / Data Highway Pipe to Next Stage
         if (idx < PIPELINE_STAGES.length - 1) {
-          const pipeGeom = new THREE.CylinderGeometry(0.06, 0.06, spacing, 12);
+          const pipeGeom = new THREE.CylinderGeometry(0.06, 0.06, PIPELINE_SPACING, 12);
           pipeGeom.rotateZ(Math.PI / 2);
           const pipeMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
           const pipe = new THREE.Mesh(pipeGeom, pipeMat);
-          pipe.position.set(xPos + spacing / 2, 0, 0);
+          pipe.position.set(xPos + PIPELINE_SPACING / 2, 0, 0);
           scene.add(pipe);
 
           // Spawn animated tensor data packets flowing between modules
@@ -1937,7 +1957,7 @@ const probabilities = softmax(scaledLogits);`
             );
             pMesh.userData = {
               startX: xPos,
-              endX: xPos + spacing,
+              endX: xPos + PIPELINE_SPACING,
               progress: p / 3,
               speed: 0.008 + Math.random() * 0.004
             };
@@ -1946,16 +1966,6 @@ const probabilities = softmax(scaledLogits);`
           }
         }
       });
-
-      // Illustrative residual skip-connection arc (Vaswani et al., 2017)
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(startX + 2 * spacing, 0.9, 0),
-        new THREE.Vector3(startX + 3.5 * spacing, 2.55, 0),
-        new THREE.Vector3(startX + 4.8 * spacing, 0.9, 0)
-      ]);
-      const arcGeom = new THREE.TubeGeometry(curve, 32, 0.035, 8, false);
-      const arcMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.65 });
-      scene.add(new THREE.Mesh(arcGeom, arcMat));
 
       // Raycaster for Clicking 3D Modules
       raycaster = new THREE.Raycaster();
@@ -1980,7 +1990,7 @@ const probabilities = softmax(scaledLogits);`
       ctx.stroke();
 
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "bold 20px Inter, sans-serif";
+      ctx.font = "bold 24px Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(text, 128, 33);
@@ -1988,7 +1998,7 @@ const probabilities = softmax(scaledLogits);`
       const texture = new THREE.CanvasTexture(canvas);
       const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
       const sprite = new THREE.Sprite(spriteMat);
-      sprite.scale.set(2.2, 0.55, 1);
+      sprite.scale.set(2.35, 0.62, 1);
       return sprite;
     }
 
@@ -2688,6 +2698,19 @@ const probabilities = softmax(scaledLogits);`
         },
         {
           category: "Unit",
+          name: "3D camera framing adapts to narrow viewports",
+          run() {
+            const desktopRadius = pipelineCameraRadius(1.78);
+            const mobileRadius = pipelineCameraRadius(0.75);
+            assertTest(desktopRadius >= CAMERA_MIN_RADIUS, "The desktop camera is closer than the minimum framing distance.");
+            assertTest(mobileRadius > desktopRadius, "The camera does not zoom out for a narrow viewport.");
+            const visibleHalfWidth = mobileRadius * Math.tan((CAMERA_FOV * Math.PI / 180) / 2) * 0.75;
+            const requiredHalfWidth = (((PIPELINE_STAGES.length - 1) * PIPELINE_SPACING) / 2 + 1.3) * 1.12;
+            assertTest(visibleHalfWidth >= requiredHalfWidth, "The narrow viewport camera does not fit the full pipeline width.");
+          }
+        },
+        {
+          category: "Unit",
           name: "Math helpers reject invalid dimensions and non-finite logits",
           run() {
             let badMatrixRejected = false;
@@ -3257,7 +3280,11 @@ const probabilities = softmax(scaledLogits);`
 
       // 5. Camera Reset & Forward Pass Runner
       document.getElementById("btn-reset-cam").addEventListener("click", () => {
-        spherical = { radius: 13.5, theta: 0.45, phi: 1.18 };
+        spherical = {
+          radius: pipelineCameraRadius(camera ? camera.aspect : 1),
+          theta: 0.45,
+          phi: 1.18
+        };
         updateCameraPosition();
       });
 
@@ -3309,6 +3336,8 @@ const probabilities = softmax(scaledLogits);`
         if (currentState.viewMode === "3d" && renderer && camera) {
           camera.aspect = container.clientWidth / container.clientHeight;
           camera.updateProjectionMatrix();
+          spherical.radius = pipelineCameraRadius(camera.aspect);
+          updateCameraPosition();
           renderer.setSize(container.clientWidth, container.clientHeight);
         } else if (currentState.viewMode === "2d") {
           render2DAttentionCanvas();
