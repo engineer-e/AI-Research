@@ -1,1 +1,19 @@
-"# AI-Research" 
+# AI Research
+
+## LLM architecture demo
+
+Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, fixed attention/feed-forward weights, and simplified RAG, CoT, tool-use, LoRA, and quantization toggles.
+
+## Run the validation checks
+
+1. Open **Validation & test process** at the bottom of the page.
+2. Select **Run validation tests**.
+3. Review the per-test results for unit, widget, and integration checks.
+
+The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover the 17 table records, exact titles/authors/years, section numbering, reading-path order, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
+
+## Research table mapping
+
+The curriculum displays the supplied overview, five era descriptions, and 17 paper records with their per-era numbers, descriptions, authors, years, levels, required-reading labels, learning notes, and source links. Beginner, Builder, and Researcher paths are checked against the listed paper order. The supplied Builder-path prose says to read the core 12 plus the bonus papers, while its numbered list contains 10 papers; the page preserves the description and numbered list and flags that mismatch. This is a mapping of the table, not a reproduction of the cited papers' experiments or results.
+
+Research links are listed with the paper cards and relevant inspector stages. The GPT-2 report is linked to its official OpenAI PDF; no DOI is assigned here because the DOI previously shown resolved to a different paper.
