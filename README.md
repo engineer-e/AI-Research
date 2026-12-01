@@ -2,7 +2,7 @@
 
 ## LLM architecture demo
 
-Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles.
+Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles.
 
 ## Run the validation checks
 
@@ -10,7 +10,7 @@ Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a sta
 2. Select **Run validation tests**.
 3. Review the per-test results for unit, widget, and integration checks.
 
-The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover local retrieval and evidence rendering, the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
+The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover Skip-gram training, local retrieval and evidence rendering, the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
 
 ## Research table mapping
 
@@ -22,6 +22,6 @@ This 100% mapping check measures completeness against those CSVs only. The RAG t
 
 ## Paper-method coverage score
 
-The app's paper implementation audit uses separate categories: a **partial demo** runs a real but incomplete or non-canonical part of the method; a **conceptual analogy** runs related behavior but not the paper's defining method; **reference only** means the paper is cited without a runnable method demo. A complete method demo must implement and test the paper's defining mechanism. On that rubric, **11/17 papers have some related runnable behavior** (5 partial demos and 6 conceptual analogies), **6 are reference-only**, and **0/17 have a complete core-method demo**. Full experimental reproductions are **0/17** because the original training setups, datasets, and evaluations have not been reproduced.
+The app's paper implementation audit uses separate categories: a **partial demo** runs a real but incomplete or non-canonical part of the method; a **conceptual analogy** runs related behavior but not the paper's defining method; **reference only** means the paper is cited without a runnable method demo. A complete method demo must implement and test the paper's defining mechanism. On that rubric, **11/17 papers have some related runnable behavior** (6 partial demos and 5 conceptual analogies), **6 are reference-only**, and **0/17 have a complete core-method demo**. The Word2Vec paper now has a tiny Skip-gram trainer with negative sampling, but it does not reproduce phrase detection or the paper's corpus-scale results. Full experimental reproductions are **0/17** because the original training setups, datasets, and evaluations have not been reproduced.
 
 These are different measures: the paper table/path mapping is 17/17, and the in-app tests measure software checks (not research fidelity). Neither result should be presented as a 17/17 research-completion score.

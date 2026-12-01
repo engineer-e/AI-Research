@@ -341,7 +341,7 @@
     <section class="lg:col-span-12 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
       <details id="validation-suite">
         <summary class="cursor-pointer text-sm font-bold text-cyan-300">Validation &amp; test process</summary>
-        <p class="mt-2 text-xs text-slate-300">Unit checks cover math, local lexical retrieval, tokenization, vocabulary size, context-window boundaries, causal masking, and toy training. Widget checks exercise view tabs, prompt input, curriculum filters, and paper toggles. Integration checks follow prompts through retrieval, prediction, trace rendering, and ablation-state updates. Scores are test pass rates, not code coverage or research-quality validation.</p>
+        <p class="mt-2 text-xs text-slate-300">Unit checks cover math, Skip-gram training, local lexical retrieval, tokenization, vocabulary size, context-window boundaries, causal masking, and toy training. Widget checks exercise view tabs, prompt input, curriculum filters, and paper toggles. Integration checks follow prompts through retrieval, prediction, trace rendering, and ablation-state updates. Scores are test pass rates, not code coverage or research-quality validation.</p>
         <p id="model-config-summary" class="mt-2 text-xs font-mono text-amber-300">Model configuration loading…</p>
         <div class="mt-3 flex items-center gap-3">
           <button id="btn-run-tests" type="button" class="px-3 py-1.5 rounded bg-cyan-700 hover:bg-cyan-600 text-xs font-bold text-white">Run validation tests</button>
@@ -494,6 +494,122 @@
 
       decode(ids) {
         return ids.map((id) => this.itos[id] ?? "<unk>").join(" ");
+      }
+    }
+
+    /**
+     * @citation Mikolov et al. (2013), Distributed Representations of Words and Phrases and their Compositionality
+     * @doi https://doi.org/10.48550/arXiv.1310.4546
+     * Small Skip-gram with negative sampling demo; it does not reproduce the paper's corpus-scale results.
+     */
+    class Word2VecSkipGramTrainer {
+      constructor(vocabSize, dModel) {
+        this.vocabSize = vocabSize;
+        this.dModel = dModel;
+        this.outputTable = Array.from({ length: vocabSize }, (_, row) =>
+          Array.from({ length: dModel }, (__, col) => Math.cos((row + 2) * (col + 1) * 0.19) * 0.01)
+        );
+        this.epochsTrained = 0;
+        this.trainingPairs = 0;
+      }
+
+      train(sentences, inputTable, options = {}) {
+        const epochs = options.epochs === undefined ? 5 : options.epochs;
+        const windowSize = options.windowSize === undefined ? 2 : options.windowSize;
+        const negativeSamples = options.negativeSamples === undefined ? 2 : options.negativeSamples;
+        const learningRate = options.learningRate === undefined ? 0.025 : options.learningRate;
+        if (
+          !Array.isArray(sentences) || !sentences.every(Array.isArray) ||
+          inputTable.length !== this.vocabSize ||
+          !inputTable.every((row) => row.length === this.dModel) ||
+          !Number.isInteger(epochs) || epochs < 1 ||
+          !Number.isInteger(windowSize) || windowSize < 1 ||
+          !Number.isInteger(negativeSamples) || negativeSamples < 1 ||
+          !Number.isFinite(learningRate) || learningRate <= 0
+        ) {
+          throw new RangeError("Skip-gram training requires valid token sequences, embedding dimensions, and positive training options.");
+        }
+
+        const frequencies = new Array(this.vocabSize).fill(0);
+        sentences.forEach((sentence) => sentence.forEach((id) => {
+          if (!Number.isInteger(id) || id < 0 || id >= this.vocabSize) {
+            throw new RangeError("Skip-gram token ID is outside the vocabulary.");
+          }
+          frequencies[id] += 1;
+        }));
+        const noiseWeights = frequencies.map((count) => Math.pow(count, 0.75));
+        const noiseTotal = noiseWeights.reduce((sum, weight) => sum + weight, 0);
+        if (noiseTotal === 0) {
+          throw new RangeError("Skip-gram training requires at least one token.");
+        }
+
+        let randomState = 17;
+        const sampleNoiseId = (forbiddenIds) => {
+          randomState = (randomState * 48271) % 2147483647;
+          let threshold = (randomState / 2147483647) * noiseTotal;
+          let selected = 0;
+          for (; selected < noiseWeights.length - 1; selected += 1) {
+            threshold -= noiseWeights[selected];
+            if (threshold < 0) break;
+          }
+          for (let offset = 0; offset < this.vocabSize; offset += 1) {
+            const candidate = (selected + offset) % this.vocabSize;
+            if (!forbiddenIds.has(candidate) && noiseWeights[candidate] > 0) return candidate;
+          }
+          return null;
+        };
+        const sigmoid = (value) => value >= 0
+          ? 1 / (1 + Math.exp(-value))
+          : Math.exp(value) / (1 + Math.exp(value));
+        const softplus = (value) => Math.max(value, 0) + Math.log1p(Math.exp(-Math.abs(value)));
+        let totalLoss = 0;
+        let pairCount = 0;
+
+        const trainPair = (centerId, contextId, label) => {
+          const center = inputTable[centerId];
+          const context = this.outputTable[contextId];
+          let score = 0;
+          for (let dim = 0; dim < this.dModel; dim += 1) {
+            score += center[dim] * context[dim];
+          }
+          totalLoss += label === 1 ? softplus(-score) : softplus(score);
+          const gradient = sigmoid(score) - label;
+          const oldCenter = [...center];
+          const oldContext = [...context];
+          for (let dim = 0; dim < this.dModel; dim += 1) {
+            center[dim] -= learningRate * gradient * oldContext[dim];
+            context[dim] -= learningRate * gradient * oldCenter[dim];
+          }
+        };
+
+        for (let epoch = 0; epoch < epochs; epoch += 1) {
+          for (const sentence of sentences) {
+            for (let centerIndex = 0; centerIndex < sentence.length; centerIndex += 1) {
+              const centerId = sentence[centerIndex];
+              const start = Math.max(0, centerIndex - windowSize);
+              const end = Math.min(sentence.length, centerIndex + windowSize + 1);
+              for (let contextIndex = start; contextIndex < end; contextIndex += 1) {
+                if (contextIndex === centerIndex) continue;
+                const contextId = sentence[contextIndex];
+                trainPair(centerId, contextId, 1);
+                pairCount += 1;
+                for (let sample = 0; sample < negativeSamples; sample += 1) {
+                  const negativeId = sampleNoiseId(new Set([centerId, contextId]));
+                  if (negativeId === null) continue;
+                  trainPair(centerId, negativeId, 0);
+                }
+              }
+            }
+          }
+        }
+
+        this.epochsTrained += epochs;
+        this.trainingPairs += pairCount;
+        return {
+          epochs: this.epochsTrained,
+          pairs: this.trainingPairs,
+          averageLoss: totalLoss / Math.max(pairCount * (negativeSamples + 1), 1)
+        };
       }
     }
 
@@ -788,6 +904,8 @@
 
       resetParameters() {
         this.embeddings = new EmbeddingPackage(this.tokenizer.vocabSize, this.dModel, this.maxSeqLen);
+        this.word2vecTrainer = new Word2VecSkipGramTrainer(this.tokenizer.vocabSize, this.dModel);
+        this.word2vecTrainingReport = null;
         this.block = new DecoderBlockPackage(this.dModel, this.numHeads);
         this.gammaFinal = new Array(this.dModel).fill(1);
         this.betaFinal = new Array(this.dModel).fill(0);
@@ -800,6 +918,19 @@
         this.epochsTrained = 0;
         this.currentLoss = 3.45;
         this.mLmHead = null;
+      }
+
+      trainWord2VecOnCorpus(epochs = 5) {
+        const sentences = this.corpus
+          .split(".")
+          .map((sentence) => this.tokenizer.encode(sentence))
+          .filter((tokenIds) => tokenIds.length > 1);
+        this.word2vecTrainingReport = this.word2vecTrainer.train(
+          sentences,
+          this.embeddings.tokenTable,
+          { epochs, windowSize: 2, negativeSamples: 2, learningRate: 0.025 }
+        );
+        return this.word2vecTrainingReport;
       }
 
       /**
@@ -1076,23 +1207,31 @@ if (retrievedDocuments.length) {
       {
         id: "embeddings",
         badge: "PACKAGE 02 • VECTOR SPACE",
-        title: "Dense Token Embedding Lookup",
-        subtitle: "Projects discrete token IDs into a continuous semantic vector space of dimension d_model.",
+        title: "Skip-gram Word2Vec Embeddings",
+        subtitle: "Trains a tiny context-prediction embedding model with negative sampling.",
         filename: "packages/embeddings/EmbeddingPackage.js",
         paperKeys: ["word2vec"],
-        formula: "E(x_t) = W_E[x_t] ∈ ℝ^{d_model}",
-        formulaDesc: "Each token ID selects a pseudo-randomly initialized row. This demo does not learn semantic geometry; Word2Vec is background research only.",
+        formula: "L = -log σ(u_w · v_c) - Σ_{n∈N} log σ(-u_w · v_n)",
+        formulaDesc: "The button on the Word2Vec card trains input/context vectors on the tiny local corpus using a window and unigram^0.75 negative sampling. Phrase detection, subsampling, and the original large-corpus experiments are not included.",
         code: `/**
  * @package @llm-scratch/embeddings
  * @citation Mikolov et al. (2013) - Distributed Representations (Word2Vec)
  * @arxiv https://arxiv.org/abs/1310.4546
  * @doi https://doi.org/10.48550/arXiv.1310.4546
- * @note This demo performs a fixed embedding lookup; it does not train Word2Vec.
+ * @note Tiny Skip-gram training demo; phrase detection, frequent-word subsampling,
+ *       and the paper's corpus-scale training/evaluation are not reproduced.
  */
-function embedTokens(tokenIds, tokenTable) {
-  // Formula: e_t = W_embed[id_t]
-  return tokenIds.map(id => [...tokenTable[id]]);
+function trainSkipGramPair(centerId, contextId, label, input, output, learningRate) {
+  const score = dot(input[centerId], output[contextId]);
+  const gradient = sigmoid(score) - label;
+  const oldInput = [...input[centerId]];
+  const oldOutput = [...output[contextId]];
+  for (let d = 0; d < oldInput.length; d++) {
+    input[centerId][d] -= learningRate * gradient * oldOutput[d];
+    output[contextId][d] -= learningRate * gradient * oldInput[d];
+  }
 }`
+// Sample negative contexts from unigram_frequency^0.75.``
       },
       {
         id: "rope",
@@ -1584,7 +1723,7 @@ const probabilities = softmax(scaledLogits);`
      * demonstrates a nearby concept without implementing the paper's central method.
      */
     const PAPER_IMPLEMENTATION_AUDIT = {
-      word2vec: { level: "analogy", note: "The app looks up fixed embeddings; it does not train Word2Vec." },
+      word2vec: { level: "partial", note: "A tiny Skip-gram model trains vectors with unigram^0.75 negative sampling; phrase detection, frequent-word subsampling, and corpus-scale training are not reproduced." },
       seq2seq: { level: "reference-only", note: "No encoder-decoder sequence model is implemented." },
       bahdanau: { level: "analogy", note: "The app has dot-product self-attention, not learned additive alignment attention." },
       transformer: { level: "partial", note: "Toy multi-head self-attention and a decoder block are implemented; the paper's encoder-decoder system and training are not." },
@@ -1621,7 +1760,7 @@ const probabilities = softmax(scaledLogits);`
     }
 
     const DEMO_TOGGLE_EFFECTS = {
-      word2vec: "Replaces token embeddings with a constant vector; it does not train Word2Vec.",
+      word2vec: "Train a tiny Skip-gram embedding table with unigram^0.75 negative sampling; this does not reproduce phrase detection or the paper's corpus-scale results.",
       transformer: "Enables positional input features in the toy model.",
       gpt2: "Enables the toy model's causal attention mask; the GPT-2 model is not implemented.",
       llama: "Selects RMSNorm and input-rotation demo behavior when the corresponding mode is enabled.",
@@ -2414,6 +2553,7 @@ const probabilities = softmax(scaledLogits);`
                     ${p.doi ? "arXiv" : "Official source"} ↗
                   </a>
                   ${p.doi ? `<a href="${p.doi}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-indigo-400 hover:underline">DOI ↗</a>` : `<span class="text-[10px] font-mono text-amber-300">No DOI identified</span>`}
+                  ${p.key === "word2vec" ? `<button data-train-word2vec type="button" class="px-2.5 py-1 rounded text-[10px] font-bold bg-cyan-700 text-white border border-cyan-500/50 hover:bg-cyan-600">Train Skip-gram</button>` : ""}
                   <button
                     data-toggle-paper="${p.key}"
                     ${implementation.level === "reference-only" ? "disabled" : ""}
@@ -2440,6 +2580,12 @@ const probabilities = softmax(scaledLogits);`
                 <span class="px-2 py-0.5 rounded bg-amber-950/50 text-amber-200 border border-amber-500/30">Required: ${p.required}</span>
               </div>
               <div data-paper-field="implementation-note" class="mt-1 text-[10px] text-slate-400">${implementation.note}</div>
+              ${p.key === "word2vec"
+                ? `<div data-word2vec-training-report class="mt-1 text-[10px] text-cyan-200">${llmEngine.word2vecTrainingReport
+                  ? `Trained ${llmEngine.word2vecTrainingReport.epochs} epochs | ${llmEngine.word2vecTrainingReport.pairs} positive context pairs | mean objective loss ${llmEngine.word2vecTrainingReport.averageLoss.toFixed(3)}`
+                  : "Not trained yet. Use Train Skip-gram to learn vectors from the local demo corpus."
+                }</div>`
+                : ""}
 
               <div data-paper-field="description" class="mt-2 p-2 rounded bg-slate-900/90 border border-slate-800/80 text-[11px]">
                 <div class="font-bold text-slate-200 uppercase text-[10px]">Paper Description</div>
@@ -2503,6 +2649,15 @@ const probabilities = softmax(scaledLogits);`
               ? `Enabled "${paperObj.title.split("(")[0].trim()}" demo effect.`
               : `Disabled "${paperObj.title.split("(")[0].trim()}" demo effect.`
           );
+        });
+      });
+
+      gridEl.querySelectorAll("[data-train-word2vec]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const report = llmEngine.trainWord2VecOnCorpus();
+          runSimulationStep(false);
+          renderPaperCards();
+          showToast(`Skip-gram trained for ${report.epochs} epochs on ${report.pairs} context pairs.`);
         });
       });
 
@@ -2598,7 +2753,7 @@ const probabilities = softmax(scaledLogits);`
               return result;
             }, {});
             assertTest(Object.keys(PAPER_IMPLEMENTATION_AUDIT).length === 17, "The implementation audit does not cover all 17 papers.");
-            assertTest(counts.partial === 5 && counts.analogy === 6 && counts["reference-only"] === 6, "Paper implementation audit counts differ from the audited classifications.");
+            assertTest(counts.partial === 6 && counts.analogy === 5 && counts["reference-only"] === 6, "Paper implementation audit counts differ from the audited classifications.");
             assertTest(getPaperImplementationSummary().includes("Related runnable behavior: 11/17"), "The related-behavior count is incorrect.");
             assertTest(getPaperImplementationSummary().includes("Complete core-method demos: 0/17"), "The summary incorrectly reports a complete core-method demo.");
             assertTest(getPaperImplementationSummary().includes("Full experimental reproductions: 0/17"), "The summary incorrectly reports full experimental reproductions.");
@@ -2754,6 +2909,27 @@ const probabilities = softmax(scaledLogits);`
         },
         {
           category: "Unit",
+          name: "Skip-gram training updates embeddings with a finite objective",
+          run() {
+            const model = new MiniLLMSystem("alpha beta gamma. gamma beta alpha.");
+            const inputBefore = model.embeddings.tokenTable.map((row) => [...row]);
+            const outputBefore = model.word2vecTrainer.outputTable.map((row) => [...row]);
+            const report = model.trainWord2VecOnCorpus(2);
+            assertTest(report.epochs === 2 && report.pairs > 0, "Skip-gram did not process the local context pairs.");
+            assertTest(Number.isFinite(report.averageLoss), "Skip-gram returned a non-finite objective.");
+            assertTest(model.embeddings.tokenTable.some((row, i) => row.some((value, j) => value !== inputBefore[i][j])), "Skip-gram did not update input embeddings.");
+            assertTest(model.word2vecTrainer.outputTable.some((row, i) => row.some((value, j) => value !== outputBefore[i][j])), "Skip-gram did not update context embeddings.");
+            let invalidOptionsRejected = false;
+            try {
+              model.trainWord2VecOnCorpus(0);
+            } catch (error) {
+              invalidOptionsRejected = error instanceof RangeError;
+            }
+            assertTest(invalidOptionsRejected, "Skip-gram accepted an invalid epoch count.");
+          }
+        },
+        {
+          category: "Unit",
           name: "Training reset clears stale output-head momentum",
           run() {
             const model = new MiniLLMSystem("alpha beta gamma. alpha beta delta.");
@@ -2844,7 +3020,8 @@ const probabilities = softmax(scaledLogits);`
             ), "A paper card is missing its implementation classification.");
             const referenceCards = cards.filter((card) => PAPER_IMPLEMENTATION_AUDIT[card.dataset.key].level === "reference-only");
             assertTest(referenceCards.every((card) => card.querySelector("[data-toggle-paper]").disabled), "A reference-only paper still exposes a no-op demo toggle.");
-            assertTest(document.getElementById("paper-coverage-summary").textContent.includes("Partial demos: 5"), "The rendered coverage summary is missing or incorrect.");
+            assertTest(document.getElementById("paper-coverage-summary").textContent.includes("Partial demos: 6"), "The rendered coverage summary is missing or incorrect.");
+            assertTest(document.querySelector('[data-key="word2vec"] [data-train-word2vec]'), "The Word2Vec training control is not rendered.");
           }
         },
         {
