@@ -264,6 +264,12 @@
           <div class="text-slate-300 mt-0.5">Toggles illustrate selected effects; they do not reproduce the papers' methods or validate their research claims.</div>
         </div>
 
+        <section class="mb-3 rounded-lg bg-slate-950 border border-amber-500/30 p-3 text-xs" aria-labelledby="paper-coverage-heading">
+          <h3 id="paper-coverage-heading" class="font-bold text-amber-300">Paper implementation audit</h3>
+          <p id="paper-coverage-summary" class="mt-1 text-slate-200"></p>
+          <p class="mt-1 text-slate-400">A paper counts as a complete method demo only when its defining method is implemented and tested. Full experimental reproduction is scored separately and requires the paper's training setup, data, and evaluation.</p>
+        </section>
+
         <div id="paper-cards-grid" class="grid grid-cols-1 gap-3 max-h-[540px] overflow-y-auto pr-1">
           <!-- Paper cards populated dynamically -->
         </div>
@@ -1572,6 +1578,48 @@ const probabilities = softmax(scaledLogits);`
       }
     };
 
+    /**
+     * Coverage is judged against each paper's defining method, not whether its citation is mapped.
+     * A partial demo has a real related mechanism but omits important paper elements; an analogy
+     * demonstrates a nearby concept without implementing the paper's central method.
+     */
+    const PAPER_IMPLEMENTATION_AUDIT = {
+      word2vec: { level: "analogy", note: "The app looks up fixed embeddings; it does not train Word2Vec." },
+      seq2seq: { level: "reference-only", note: "No encoder-decoder sequence model is implemented." },
+      bahdanau: { level: "analogy", note: "The app has dot-product self-attention, not learned additive alignment attention." },
+      transformer: { level: "partial", note: "Toy multi-head self-attention and a decoder block are implemented; the paper's encoder-decoder system and training are not." },
+      bert: { level: "reference-only", note: "No bidirectional encoder or masked-language-model objective is implemented." },
+      gpt2: { level: "partial", note: "A causal mask and toy autoregressive head are present; GPT-2 weights, tokenizer, and training are absent." },
+      t5: { level: "reference-only", note: "No text-to-text encoder-decoder or span-corruption pretraining is implemented." },
+      scaling_laws: { level: "reference-only", note: "No model/data/compute scaling sweep or fitted scaling-law analysis is implemented." },
+      gpt3: { level: "analogy", note: "The app predicts next tokens but does not demonstrate few-shot in-context learning." },
+      instructgpt: { level: "reference-only", note: "No supervised instruction tuning, reward model, or RLHF is implemented." },
+      chinchilla: { level: "reference-only", note: "No compute-optimal model/data budget experiment is implemented." },
+      llama: { level: "partial", note: "RMSNorm and an input-rotation illustration are present; canonical query/key RoPE, SwiGLU, and LLaMA training are absent." },
+      cot: { level: "analogy", note: "A fixed reasoning marker may be appended; no chain-of-thought prompting evaluation or reasoning is implemented." },
+      rag: { level: "partial", note: "Local lexical retrieval is prepended to the prompt; the paper's dense retriever and generation training are absent." },
+      lora: { level: "partial", note: "A fixed low-rank query-projection delta is applied; adapter training and alpha/r scaling are absent." },
+      qlora: { level: "analogy", note: "Hidden activations are rounded; NF4 weight quantization and quantized adapter training are absent." },
+      toolformer: { level: "analogy", note: "A trace marker is shown; no API call is executed or self-supervised tool-use training performed." }
+    };
+
+    function getPaperImplementationSummary() {
+      const counts = { partial: 0, analogy: 0, "reference-only": 0 };
+      const papers = Object.values(PAPERS_DB);
+      papers.forEach((paper) => {
+        const audit = PAPER_IMPLEMENTATION_AUDIT[paper.key];
+        if (!audit || !(audit.level in counts)) {
+          throw new Error(`Missing or invalid implementation audit for ${paper.key}.`);
+        }
+        counts[audit.level] += 1;
+      });
+      if (Object.keys(PAPER_IMPLEMENTATION_AUDIT).length !== papers.length) {
+        throw new Error("Paper implementation audit does not match the research table.");
+      }
+      const relatedBehaviorCount = counts.partial + counts.analogy;
+      return `Related runnable behavior: ${relatedBehaviorCount}/${papers.length} | Complete core-method demos: 0/${papers.length} | Partial demos: ${counts.partial} | Conceptual analogies: ${counts.analogy} | Reference only: ${counts["reference-only"]} | Full experimental reproductions: 0/${papers.length}`;
+    }
+
     const DEMO_TOGGLE_EFFECTS = {
       word2vec: "Replaces token embeddings with a constant vector; it does not train Word2Vec.",
       transformer: "Enables positional input features in the toy model.",
@@ -2308,6 +2356,11 @@ const probabilities = softmax(scaledLogits);`
       const bannerEl = document.getElementById("path-guidance-banner");
       if (!gridEl) return;
 
+      const coverageSummaryEl = document.getElementById("paper-coverage-summary");
+      if (coverageSummaryEl) {
+        coverageSummaryEl.textContent = getPaperImplementationSummary();
+      }
+
       const path = currentState.selectedPath;
       if (bannerEl) {
         bannerEl.textContent = PATH_DESCRIPTIONS[path] || PATH_DESCRIPTIONS.all;
@@ -2328,13 +2381,14 @@ const probabilities = softmax(scaledLogits);`
       gridEl.innerHTML = papersList
         .map((p, idx) => {
           const isEnabled = currentState.activePapers[p.key] !== false;
+          const implementation = PAPER_IMPLEMENTATION_AUDIT[p.key];
           const stepLabel =
             path !== "all"
               ? `STEP #${p.paths[path]} IN ${path.toUpperCase()} PATH`
               : p.era.toUpperCase();
 
           return `
-            <div data-stage="${p.stageId}" data-key="${p.key}" class="paper-card p-3.5 rounded-lg bg-slate-950 border ${
+            <div data-stage="${p.stageId}" data-key="${p.key}" data-paper-implementation="${implementation.level}" class="paper-card p-3.5 rounded-lg bg-slate-950 border ${
               isEnabled ? "border-slate-800 hover:border-cyan-500/50" : "border-rose-500/60 bg-rose-950/10"
             } transition cursor-pointer">
               <!-- Top Row: Step/Era Badge + Add/Remove Toggle Switch -->
@@ -2342,6 +2396,15 @@ const probabilities = softmax(scaledLogits);`
                 <div class="flex items-center gap-2">
                   <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-400 border border-slate-700">
                     ${stepLabel}
+                  </span>
+                  <span title="${implementation.note}" class="text-[10px] font-mono px-2 py-0.5 rounded ${
+                    implementation.level === "partial"
+                      ? "bg-amber-950 text-amber-200 border border-amber-500/40"
+                      : implementation.level === "analogy"
+                        ? "bg-indigo-950 text-indigo-200 border border-indigo-500/40"
+                        : "bg-slate-800 text-slate-300 border border-slate-600"
+                  }">
+                    ${implementation.level === "reference-only" ? "REFERENCE ONLY" : implementation.level.toUpperCase()}
                   </span>
                   <span class="text-[10px] text-slate-400 font-mono">${p.author} (${p.year})</span>
                 </div>
@@ -2353,13 +2416,17 @@ const probabilities = softmax(scaledLogits);`
                   ${p.doi ? `<a href="${p.doi}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-indigo-400 hover:underline">DOI ↗</a>` : `<span class="text-[10px] font-mono text-amber-300">No DOI identified</span>`}
                   <button
                     data-toggle-paper="${p.key}"
+                    ${implementation.level === "reference-only" ? "disabled" : ""}
+                    title="${implementation.note}"
                     class="px-2.5 py-1 rounded text-[10px] font-bold transition ${
-                      isEnabled
+                      implementation.level === "reference-only"
+                        ? "bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed"
+                        : isEnabled
                         ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30"
                         : "bg-rose-600 text-white border border-rose-400 hover:bg-rose-500"
                     }"
                   >
-                    ${isEnabled ? "✓ Demo Effect On" : "✕ Demo Effect Off"}
+                    ${implementation.level === "reference-only" ? "No demo toggle" : isEnabled ? "✓ Toggle toy effect" : "✕ Toggle toy effect"}
                   </button>
                 </div>
               </div>
@@ -2372,6 +2439,7 @@ const probabilities = softmax(scaledLogits);`
                 <span class="px-2 py-0.5 rounded bg-indigo-950/60 text-indigo-200 border border-indigo-500/30">Level: ${p.level}</span>
                 <span class="px-2 py-0.5 rounded bg-amber-950/50 text-amber-200 border border-amber-500/30">Required: ${p.required}</span>
               </div>
+              <div data-paper-field="implementation-note" class="mt-1 text-[10px] text-slate-400">${implementation.note}</div>
 
               <div data-paper-field="description" class="mt-2 p-2 rounded bg-slate-900/90 border border-slate-800/80 text-[11px]">
                 <div class="font-bold text-slate-200 uppercase text-[10px]">Paper Description</div>
@@ -2519,6 +2587,21 @@ const probabilities = softmax(scaledLogits);`
               const stage = PIPELINE_STAGES.find((item) => item.id === paper.stageId);
               return stage && stage.paperKeys.includes(paper.key);
             }), "A research-table paper is not mapped to its source-code inspector stage.");
+          }
+        },
+        {
+          category: "Unit",
+          name: "Paper implementation audit separates partial demos from references",
+          run() {
+            const counts = Object.values(PAPER_IMPLEMENTATION_AUDIT).reduce((result, audit) => {
+              result[audit.level] = (result[audit.level] || 0) + 1;
+              return result;
+            }, {});
+            assertTest(Object.keys(PAPER_IMPLEMENTATION_AUDIT).length === 17, "The implementation audit does not cover all 17 papers.");
+            assertTest(counts.partial === 5 && counts.analogy === 6 && counts["reference-only"] === 6, "Paper implementation audit counts differ from the audited classifications.");
+            assertTest(getPaperImplementationSummary().includes("Related runnable behavior: 11/17"), "The related-behavior count is incorrect.");
+            assertTest(getPaperImplementationSummary().includes("Complete core-method demos: 0/17"), "The summary incorrectly reports a complete core-method demo.");
+            assertTest(getPaperImplementationSummary().includes("Full experimental reproductions: 0/17"), "The summary incorrectly reports full experimental reproductions.");
           }
         },
         {
@@ -2747,6 +2830,21 @@ const probabilities = softmax(scaledLogits);`
             } finally {
               selectStage(originalStageId);
             }
+          }
+        },
+        {
+          category: "Widget",
+          name: "Paper cards distinguish implementations from references",
+          run() {
+            const cards = Array.from(document.querySelectorAll("#paper-cards-grid .paper-card"));
+            assertTest(cards.length === 17, "The all-papers view does not show all 17 paper cards.");
+            assertTest(cards.every((card) =>
+              card.dataset.paperImplementation === PAPER_IMPLEMENTATION_AUDIT[card.dataset.key].level &&
+              card.querySelector('[data-paper-field="implementation-note"]')
+            ), "A paper card is missing its implementation classification.");
+            const referenceCards = cards.filter((card) => PAPER_IMPLEMENTATION_AUDIT[card.dataset.key].level === "reference-only");
+            assertTest(referenceCards.every((card) => card.querySelector("[data-toggle-paper]").disabled), "A reference-only paper still exposes a no-op demo toggle.");
+            assertTest(document.getElementById("paper-coverage-summary").textContent.includes("Partial demos: 5"), "The rendered coverage summary is missing or incorrect.");
           }
         },
         {
