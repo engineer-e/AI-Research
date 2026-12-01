@@ -644,7 +644,8 @@
             row.map((val) => val * scale)
           );
 
-          // Apply Lower-Triangular Causal Mask (j > i => -Infinity) if GPT-2 paper is active
+          // GPT-2-style causal mask; the 2019 report has no identified DOI: https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
+          // This is a toy decoder mask, not a GPT-2 model implementation.
           const maskedScores = rawScores.map((row, i) =>
             row.map((val, j) => (enableCausalMask && j > i ? -1e9 : val))
           );
@@ -968,7 +969,7 @@
         title: "Whitespace Tokenizer & Builder Heuristic Demo",
         subtitle: "Tokenizes by whitespace; RAG, CoT, and tool-use toggles are illustrative heuristics, not implementations.",
         filename: "packages/tokenizer/TokenizerPackage.js",
-        paperKeys: ["rag", "cot", "toolformer"],
+        paperKeys: ["seq2seq", "t5", "rag", "cot", "toolformer"],
         extraCitations: [
           {
             title: "Neural Machine Translation of Rare Words with Subword Units",
@@ -981,6 +982,12 @@
         formulaDesc: "This demo maps whitespace-delimited words to IDs. It does not retrieve documents, perform chain-of-thought reasoning, or execute tools.",
         code: `/**
  * @package @llm-scratch/tokenizer
+ * @related Sutskever et al. (2014) - Sequence to Sequence Learning with Neural Networks
+ * @doi https://doi.org/10.48550/arXiv.1409.3215
+ * @note Encoder-decoder sequence-to-sequence modeling is not implemented here.
+ * @related Raffel et al. (2020) - Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer
+ * @doi https://doi.org/10.48550/arXiv.1910.10683
+ * @note T5 is curriculum context only; this tokenizer is not a text-to-text model.
  * @citation Lewis et al. (2020) - Retrieval-Augmented Generation (RAG) [Builder Bonus #2]
  * @doi https://doi.org/10.48550/arXiv.2005.11401
  * @citation Wei et al. (2022) - Chain-of-Thought Prompting (CoT) [Builder Bonus #1]
@@ -1010,6 +1017,7 @@ function buildBuilderContext(prompt, { useRAG, useCoT, useToolformer }) {
  * @citation Mikolov et al. (2013) - Distributed Representations (Word2Vec)
  * @arxiv https://arxiv.org/abs/1310.4546
  * @doi https://doi.org/10.48550/arXiv.1310.4546
+ * @note This demo performs a fixed embedding lookup; it does not train Word2Vec.
  */
 function embedTokens(tokenIds, tokenTable) {
   // Formula: e_t = W_embed[id_t]
@@ -1035,10 +1043,15 @@ function embedTokens(tokenIds, tokenTable) {
         formulaDesc: "The demo rotates input embedding pairs. Canonical RoPE applies rotations to query/key vectors inside attention; this page does not implement that full operation.",
         code: `/**
  * @package @llm-scratch/embeddings
+ * @related Vaswani et al. (2017) - Attention Is All You Need, Section 3.5
+ * @doi https://doi.org/10.48550/arXiv.1706.03762
+ * @note The sinusoidal option is a positional-encoding illustration, not a full Transformer.
  * @citation Su et al. (2021) - RoFormer: Rotary Position Embedding
  * @doi https://doi.org/10.48550/arXiv.2104.09864
  * @citation Touvron et al. (2023) - LLaMA: Open Foundation Models (Sec 2.2)
  * @arxiv https://arxiv.org/abs/2302.13971
+ * @doi https://doi.org/10.48550/arXiv.2302.13971
+ * @note This rotates input embeddings; canonical RoPE rotates queries and keys inside attention.
  */
 function applyRoPE(matrix, dModel) {
   return matrix.map((vec, pos) => {
@@ -1059,14 +1072,20 @@ function applyRoPE(matrix, dModel) {
         title: "Causal Multi-Head Attention + LoRA-Inspired Delta",
         subtitle: "Computes causal attention and adds a fixed low-rank delta to the query projection; adapters are not trained.",
         filename: "packages/attention/AttentionPackage.js",
-        paperKeys: ["transformer", "gpt2", "lora"],
+        paperKeys: ["bahdanau", "transformer", "gpt2", "lora"],
         formula: "Attention(Q, K, V) = softmax((Q·Kᵀ)/√d_k + M_causal)·V; Q_demo = xWq + xAB",
         formulaDesc: "The attention formula is implemented for this toy model. The adapter is a fixed, unscaled low-rank query-projection illustration, not LoRA fine-tuning.",
         code: `/**
  * @package @llm-scratch/attention
+ * @related Bahdanau et al. (2014) - Neural Machine Translation by Jointly Learning to Align and Translate
+ * @doi https://doi.org/10.48550/arXiv.1409.0473
+ * @note Bahdanau additive alignment attention is historical context; this demo uses scaled dot-product attention.
  * @citation Vaswani et al. (2017) - Attention Is All You Need (Eq. 1)
  * @doi https://doi.org/10.48550/arXiv.1706.03762
- * @citation Radford et al. (2019) - GPT-2 Causal Masking (Sec 2.3)
+ * @related Radford et al. (2019) - Language Models are Unsupervised Multitask Learners, causal decoder mask
+ * @report https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
+ * @doi No DOI identified for this report.
+ * @note A causal mask is implemented; GPT-2 weights, tokenizer, and training are not.
  * @citation Hu et al. (2021) - LoRA: Low-Rank Adaptation of Large Language Models [Builder Bonus #3]
  * @arxiv https://arxiv.org/abs/2106.09685
  * @doi https://doi.org/10.48550/arXiv.2106.09685
@@ -1082,7 +1101,7 @@ const Q = add(baseQ, loraDelta);`
         title: "RMSNorm / LayerNorm & GELU FFN (Quantization-Like Demo)",
         subtitle: "Applies normalization and a GELU feed-forward block; rounding hidden activations illustrates quantization only.",
         filename: "packages/transformer/DecoderBlockPackage.js",
-        paperKeys: ["qlora", "llama", "transformer"],
+        paperKeys: ["bert", "qlora", "llama", "transformer"],
         extraCitations: [
           {
             title: "Layer Normalization",
@@ -1107,12 +1126,17 @@ const Q = add(baseQ, loraDelta);`
         formulaDesc: "The page rounds hidden activations to a fixed grid. It does not quantize model weights to NF4 or implement QLoRA.",
         code: `/**
  * @package @llm-scratch/transformer
+ * @related Devlin et al. (2018) - BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
+ * @doi https://doi.org/10.48550/arXiv.1810.04805
+ * @note BERT's bidirectional encoder and masked-language-model objective are not implemented.
+ * @related Vaswani et al. (2017) - Transformer residual and feed-forward blocks
+ * @doi https://doi.org/10.48550/arXiv.1706.03762
  * @note This helper rounds activations; it is not the NF4 weight quantization used by QLoRA.
  * @related QLoRA reference: https://doi.org/10.48550/arXiv.2305.14314
  * @citation Zhang & Sennrich (2019) - RMSNorm (DOI: https://doi.org/10.48550/arXiv.1910.07467)
  */
-function qloraQuantize4Bit(matrix, scale = 32) {
-  // Simulates 4-bit NormalFloat quantization/dequantization for memory-efficient adaptation
+function roundActivationsForQuantizationDemo(matrix, scale = 32) {
+  // Fixed-grid activation rounding only; this is not NF4 weight quantization or QLoRA.
   return matrix.map(row => row.map(v => Math.round(v * scale) / scale));
 }`
       },
@@ -1122,15 +1146,23 @@ function qloraQuantize4Bit(matrix, scale = 32) {
         title: "Language Modeling Head & Temperature Sampling",
         subtitle: "Projects final hidden states into vocabulary logits to predict and sample the next token.",
         filename: "packages/transformer/LMHeadSampler.js",
-        paperKeys: ["gpt3", "instructgpt", "toolformer"],
+        paperKeys: ["scaling_laws", "gpt3", "instructgpt", "chinchilla", "toolformer"],
         formula: "P(w_{t+1} | w_{≤t}) = softmax( (h_t · W_vocab) / T )",
         formulaDesc: "Temperature T sharpens (T < 1) or flattens (T > 1) this demo's distribution. InstructGPT is related background; this page does not implement RLHF.",
         code: `/**
  * @package @llm-scratch/transformer
+ * @related Kaplan et al. (2020) - Scaling Laws for Neural Language Models
+ * @doi https://doi.org/10.48550/arXiv.2001.08361
+ * @note This toy model does not run model/data/compute scaling experiments.
  * @citation Brown et al. (2020) - GPT-3 Autoregressive Language Modeling
  * @doi https://doi.org/10.48550/arXiv.2005.14165
+ * @note The next-token head is an educational analogy, not GPT-3 or a few-shot evaluation.
  * @citation Ouyang et al. (2022) - InstructGPT (RLHF Alignment)
  * @doi https://doi.org/10.48550/arXiv.2203.02155
+ * @note Instruction tuning and RLHF are not implemented.
+ * @related Hoffmann et al. (2022) - Training Compute-Optimal Large Language Models (Chinchilla)
+ * @doi https://doi.org/10.48550/arXiv.2203.15556
+ * @note No compute-optimal model/data budget experiment is implemented.
  */
 const logits = matMul(xNorm, lmHead);
 const scaledLogits = logits[logits.length - 1].map(l => l / temperature);
@@ -1487,7 +1519,7 @@ const probabilities = softmax(scaledLogits);`
       rag: "May append a fixed placeholder word for lookup-like prompts; it does not retrieve documents.",
       lora: "Adds a fixed, unscaled low-rank delta to the query projection; it does not train adapters.",
       qlora: "Rounds hidden activations or adds demo noise; it does not quantize weights to NF4.",
-      toolformer: "Changes a display flag only; it does not call tools."
+      toolformer: "Adds a placeholder tool marker only; it does not call or train tools."
     };
 
     function getDemoToggleEffect(paper) {
@@ -2388,7 +2420,16 @@ const probabilities = softmax(scaledLogits);`
             const papers = Object.values(PAPERS_DB);
             assertTest(papers.every((paper) => paper.sourceUrl.startsWith("https://")), "A paper source link is not HTTPS.");
             assertTest(papers.every((paper) => paper.doi === null || /^https:\/\/doi\.org\/10\./.test(paper.doi)), "A DOI field is malformed.");
+            assertTest(papers.every((paper) => {
+              if (paper.doi === null) return true;
+              const arxivMatch = paper.sourceUrl.match(/^https:\/\/arxiv\.org\/abs\/([^/?#]+)/);
+              return Boolean(arxivMatch) && paper.doi === `https://doi.org/10.48550/arXiv.${arxivMatch[1]}`;
+            }), "A paper DOI does not match its linked arXiv source.");
             assertTest(PAPERS_DB.gpt2.doi === null && !papers.some((paper) => paper.doi && paper.doi.includes("1909.08593")), "GPT-2 is still linked to the unrelated 1909.08593 paper.");
+            assertTest(papers.every((paper) => {
+              const stage = PIPELINE_STAGES.find((item) => item.id === paper.stageId);
+              return stage && stage.paperKeys.includes(paper.key);
+            }), "A research-table paper is not mapped to its source-code inspector stage.");
           }
         },
         {
@@ -2429,6 +2470,16 @@ const probabilities = softmax(scaledLogits);`
             ];
             const expectedYears = [2013, 2014, 2014, 2017, 2018, 2019, 2020, 2020, 2020, 2022, 2022, 2023, 2022, 2020, 2021, 2023, 2023];
             const expectedSectionOrders = [1, 2, 3, 1, 2, 3, 4, 1, 2, 1, 2, 3, 1, 2, 3, 4, 5];
+            const expectedLevels = [
+              "Beginner", "Intermediate", "Intermediate", "Intermediate", "Intermediate", "Intermediate",
+              "Intermediate", "Intermediate", "Intermediate", "Intermediate", "Intermediate", "Beginner",
+              "Beginner", "Intermediate", "Intermediate", "Intermediate", "Intermediate"
+            ];
+            const expectedRequired = [
+              "Must read", "Must read", "Must read", "Must read", "Must read", "Must read",
+              "Should know", "Must read", "Must read", "Must read", "Must read", "Must read",
+              "Must read", "Must read", "Must read", "Must read", "Must read"
+            ];
             const expectedEraDescriptions = [
               "Language modeling moved from embeddings to sequence-to-sequence generation and then to attention.",
               "Self-attention replaced recurrence and became the default architecture for modern language AI.",
@@ -2445,6 +2496,8 @@ const probabilities = softmax(scaledLogits);`
             assertTest(Object.values(PAPERS_DB).map((paper) => paper.author).join("|") === expectedAuthors.join("|"), "Paper authors differ from the supplied table.");
             assertTest(Object.values(PAPERS_DB).map((paper) => paper.year).join(",") === expectedYears.join(","), "Paper years differ from the supplied table.");
             assertTest(Object.values(PAPERS_DB).map((paper) => paper.sectionOrder).join(",") === expectedSectionOrders.join(","), "Per-section paper numbering differs from the supplied table.");
+            assertTest(Object.values(PAPERS_DB).map((paper) => paper.level).join("|") === expectedLevels.join("|"), "Paper reading levels differ from the supplied table.");
+            assertTest(Object.values(PAPERS_DB).map((paper) => paper.required).join("|") === expectedRequired.join("|"), "Paper required-reading labels differ from the supplied table.");
             assertTest(Object.values(PAPERS_DB).every((paper) => Number.isInteger(paper.year)), "A paper year is missing or invalid.");
             assertTest(Object.values(PAPERS_DB).every((paper) =>
               requiredFields.every((field) => typeof paper[field] === "string" && paper[field].trim().length > 0)
@@ -2578,14 +2631,33 @@ const probabilities = softmax(scaledLogits);`
         },
         {
           category: "Widget",
-          name: "Citation inspector links each listed paper to its own source",
+          name: "Citation inspector links all 17 research papers to their sources",
           run() {
-            selectStage("attention");
-            const links = Array.from(document.querySelectorAll("#inspector-citations a"));
-            const gpt2Source = links.find((link) => link.href.includes("language_models_are_unsupervised_multitask_learners.pdf"));
-            assertTest(Boolean(gpt2Source), "GPT-2 report source link was not rendered.");
-            assertTest(!links.some((link) => link.href.includes("1909.08593")), "An unrelated arXiv identifier appeared in the citation inspector.");
-            assertTest(links.some((link) => link.href === PAPERS_DB.transformer.doi), "Transformer DOI link is missing.");
+            const originalStageId = currentState.selectedStageId;
+            try {
+              PIPELINE_STAGES.forEach((stage) => {
+                selectStage(stage.id);
+                const citationCards = Array.from(document.querySelectorAll("#inspector-citations > div"));
+                stage.paperKeys.forEach((key) => {
+                  const paper = PAPERS_DB[key];
+                  const card = citationCards.find((item) => item.textContent.includes(paper.title));
+                  assertTest(Boolean(card), `${paper.title} is missing from the ${stage.id} citation inspector.`);
+                  const links = Array.from(card.querySelectorAll("a"));
+                  assertTest(links.some((link) => link.href === paper.sourceUrl), `${paper.title} source link is missing.`);
+                  if (paper.doi) {
+                    assertTest(links.some((link) => link.href === paper.doi), `${paper.title} DOI link is missing.`);
+                  }
+                });
+              });
+              const gpt2Stage = PIPELINE_STAGES.find((stage) => stage.paperKeys.includes("gpt2"));
+              assertTest(Boolean(gpt2Stage), "GPT-2 is not mapped to a citation inspector stage.");
+              selectStage(gpt2Stage.id);
+              const gpt2Links = Array.from(document.querySelectorAll("#inspector-citations a"));
+              assertTest(gpt2Links.some((link) => link.href.includes("language_models_are_unsupervised_multitask_learners.pdf")), "GPT-2 report source link was not rendered.");
+              assertTest(!gpt2Links.some((link) => link.href.includes("1909.08593")), "An unrelated arXiv identifier appeared in the citation inspector.");
+            } finally {
+              selectStage(originalStageId);
+            }
           }
         },
         {
