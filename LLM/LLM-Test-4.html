@@ -123,7 +123,7 @@
             <div><span class="text-slate-500 uppercase">Sampled next word</span> <span id="brain-output-readout" class="font-mono text-amber-200">—</span></div>
           </div>
           <p class="mt-1 text-[10px] leading-relaxed text-slate-500">
-            Gold pulses visualize toy-model activations; violet arcs are a field-flow metaphor. This is not a literal biological brain or magnetic activity in an LLM. Temperature changes token sampling, not the hidden activations.
+            Structural inspiration: <a href="https://doi.org/10.1101/2023.06.27.546656" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:underline">Dorkenwald et al. (2023), FlyWire connectome ↗</a>. This procedural model uses no FlyWire data. Gold pulses map toy LLM activations, not biological electrical signals; violet magnetic-field lines are illustrative only. Temperature changes token sampling, not hidden activations.
           </p>
         </div>
 
@@ -1832,6 +1832,7 @@ const probabilities = softmax(scaledLogits);`
     let scene, camera, renderer, raycaster, mouse;
     let brainNeurons = [];
     let brainSynapses = [];
+    let brainProcessSegmentCount = 0;
     let brainPulses = [];
     let brainFieldLines = [];
     let brainFieldParticles = [];
@@ -1893,6 +1894,12 @@ const probabilities = softmax(scaledLogits);`
       return line;
     }
 
+    /*
+     * Structural inspiration only: Dorkenwald et al. (2023), "Neuronal wiring diagram of an adult brain."
+     * DOI: https://doi.org/10.1101/2023.06.27.546656
+     * The paper describes a static Drosophila chemical connectome; this procedural LLM visualization
+     * does not use FlyWire coordinates or simulate biological electrical or magnetic activity.
+     */
     function createBrainShape() {
       const shape = new THREE.Shape();
       shape.moveTo(-3.25, -0.05);
@@ -1996,9 +2003,11 @@ const probabilities = softmax(scaledLogits);`
 
       brainNeurons = [];
       brainSynapses = [];
+      brainProcessSegmentCount = 0;
       brainPulses = [];
       brainRegionNeurons = {};
       const neuronGeometry = new THREE.SphereGeometry(1, 12, 12);
+      const neuronProcessPositions = [];
 
       PIPELINE_STAGES.forEach((stage, stageIndex) => {
         const center = BRAIN_REGION_CENTERS[stageIndex];
@@ -2034,8 +2043,36 @@ const probabilities = softmax(scaledLogits);`
           scene.add(neuron);
           brainNeurons.push(neuron);
           brainRegionNeurons[stage.id].push(neuron);
+
+          for (let branchIndex = 0; branchIndex < 3; branchIndex++) {
+            const branchAngle = brainRandom(neuronNumber, 41 + branchIndex) * Math.PI * 2;
+            const branchLength = 0.22 + brainRandom(neuronNumber, 47 + branchIndex) * 0.22;
+            const root = new THREE.Vector3(
+              position.x + Math.cos(branchAngle) * branchLength * 0.52,
+              position.y + Math.sin(branchAngle) * branchLength * 0.52,
+              position.z + (brainRandom(neuronNumber, 53 + branchIndex) - 0.5) * 0.08
+            );
+            neuronProcessPositions.push(position.x, position.y, position.z, root.x, root.y, root.z);
+            [-1, 1].forEach((side) => {
+              const forkAngle = branchAngle + side * 0.72;
+              const tip = new THREE.Vector3(
+                root.x + Math.cos(forkAngle) * branchLength * 0.48,
+                root.y + Math.sin(forkAngle) * branchLength * 0.48,
+                root.z + (brainRandom(neuronNumber, 59 + branchIndex + (side + 1)) - 0.5) * 0.08
+              );
+              neuronProcessPositions.push(root.x, root.y, root.z, tip.x, tip.y, tip.z);
+            });
+          }
         }
       });
+
+      brainProcessSegmentCount = neuronProcessPositions.length / 6;
+      const neuronProcessGeometry = new THREE.BufferGeometry();
+      neuronProcessGeometry.setAttribute("position", new THREE.Float32BufferAttribute(neuronProcessPositions, 3));
+      scene.add(new THREE.LineSegments(
+        neuronProcessGeometry,
+        new THREE.LineBasicMaterial({ color: 0x7774c9, transparent: true, opacity: 0.36 })
+      ));
 
       const synapsePositions = [];
       const synapseKeys = new Set();
@@ -2053,13 +2090,23 @@ const probabilities = softmax(scaledLogits);`
       PIPELINE_STAGES.forEach((stage, stageIndex) => {
         const regionStart = stageIndex * BRAIN_NEURONS_PER_REGION;
         for (let i = 0; i < BRAIN_NEURONS_PER_REGION; i++) {
-          addSynapse(regionStart + i, regionStart + ((i + 1) % BRAIN_NEURONS_PER_REGION), stageIndex, stageIndex);
-          addSynapse(regionStart + i, regionStart + ((i + 4) % BRAIN_NEURONS_PER_REGION), stageIndex, stageIndex);
-          if (stageIndex < PIPELINE_STAGES.length - 1) {
-            const nextStart = (stageIndex + 1) * BRAIN_NEURONS_PER_REGION;
-            addSynapse(regionStart + i, nextStart + ((i * 5 + stageIndex * 3) % BRAIN_NEURONS_PER_REGION), stageIndex, stageIndex + 1);
-            addSynapse(regionStart + i, nextStart + ((i * 7 + 2) % BRAIN_NEURONS_PER_REGION), stageIndex, stageIndex + 1);
+          if (i % 2 === 0) {
+            addSynapse(regionStart + i, regionStart + ((i + 1) % BRAIN_NEURONS_PER_REGION), stageIndex, stageIndex);
           }
+          const neuronNumber = regionStart + i;
+          const firstOffset = 1 + Math.floor(brainRandom(neuronNumber, 61) * (PIPELINE_STAGES.length - 1));
+          const offsets = [firstOffset];
+          if (i % 4 === 0) {
+            let secondOffset = 1 + Math.floor(brainRandom(neuronNumber, 67) * (PIPELINE_STAGES.length - 1));
+            if (secondOffset === firstOffset) secondOffset = secondOffset % (PIPELINE_STAGES.length - 1) + 1;
+            offsets.push(secondOffset);
+          }
+          offsets.forEach((offset, linkIndex) => {
+            const targetStageIndex = (stageIndex + offset) % PIPELINE_STAGES.length;
+            const targetStart = targetStageIndex * BRAIN_NEURONS_PER_REGION;
+            const targetNeuronIndex = Math.floor(brainRandom(neuronNumber, 71 + linkIndex) * BRAIN_NEURONS_PER_REGION);
+            addSynapse(neuronNumber, targetStart + targetNeuronIndex, stageIndex, targetStageIndex);
+          });
         }
       });
 
@@ -2067,13 +2114,13 @@ const probabilities = softmax(scaledLogits);`
       synapseGeometry.setAttribute("position", new THREE.Float32BufferAttribute(synapsePositions, 3));
       scene.add(new THREE.LineSegments(
         synapseGeometry,
-        new THREE.LineBasicMaterial({ color: 0x9aa6f0, transparent: true, opacity: 0.32 })
+        new THREE.LineBasicMaterial({ color: 0x8992d3, transparent: true, opacity: 0.2 })
       ));
 
       const pulseGeometry = new THREE.SphereGeometry(1, 10, 10);
       const pulseMaterial = new THREE.MeshBasicMaterial({ color: 0xffc857, transparent: true, opacity: 0.9 });
       brainSynapses.forEach((synapse, synapseIndex) => {
-        if (synapse.toStageIndex !== synapse.fromStageIndex + 1 || brainNeurons[synapse.fromIndex].userData.neuronIndex % 4 !== 0) return;
+        if (brainRandom(synapseIndex, 79) > 0.22) return;
         const pulse = new THREE.Mesh(pulseGeometry, pulseMaterial.clone());
         pulse.userData = {
           synapseIndex,
@@ -3116,6 +3163,7 @@ const probabilities = softmax(scaledLogits);`
             document.getElementById("btn-view-3d").click();
             assertTest(currentState.viewMode === "3d" && document.querySelector("#canvas-container canvas"), "3D brain view did not render.");
             assertTest(brainNeurons.length === PIPELINE_STAGES.length * BRAIN_NEURONS_PER_REGION, "The brain network does not contain every region's neurons.");
+            assertTest(brainProcessSegmentCount >= brainNeurons.length * 9 && brainSynapses.some((synapse) => Math.abs(synapse.toStageIndex - synapse.fromStageIndex) > 1), "The procedural brain is missing branched neurites or long-range cross-region connections.");
             assertTest(brainSynapses.length > brainNeurons.length && brainFieldLines.length >= 3 && brainFieldParticles.length >= 6, "The brain network is missing its synapses or animated field-flow metaphor.");
           }
         },
