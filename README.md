@@ -2,7 +2,7 @@
 
 ## LLM architecture demo
 
-Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view depicts schematic human brain regions alongside a generated neuron graph and toy leaky-integrate-and-fire (LIF) activity; it is not based on human imaging or neural recordings.
+Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view depicts schematic human brain regions and 500 stateful neuron agents, with a delayed regional feedback adapter to the toy LLM; it is not based on human imaging or neural recordings.
 
 ## Run the validation checks
 
@@ -28,6 +28,6 @@ These are different measures: the paper table/path mapping is 17/17, and the in-
 
 ## Human-brain schematic and model limits
 
-The 3D view now depicts a **schematic human brain**: paired cerebral hemispheres with frontal, parietal, temporal, and occipital lobes, plus the thalamus, cerebellum, and brainstem. It is a hand-authored educational illustration, not a human MRI, anatomical atlas, or connectome reconstruction.
+The 3D view depicts a **schematic human brain**: paired cerebral hemispheres with frontal, parietal, temporal, and occipital lobes, plus the thalamus, cerebellum, and brainstem. It is a hand-authored educational illustration, not a human MRI, anatomical atlas, or connectome reconstruction.
 
-The view contains 72 generated model neurons, branched neurites, and a synthetic signed synapse graph. A reduced LIF simulation runs for 120 steps; normalized hidden values from the toy LLM drive selected model neurons. These structures and parameters are not derived from human tissue or fitted to human physiology. The pulses show toy simulation events, not recorded human neural activity. **Human brain/connectome reproduction has not been attempted**; this view is separate from the 27/27 software-test result (16 Unit, 8 Widget, 3 Integration checks) and is not a score for research fidelity.
+The view contains 500 stateful neuron agents, branched neurites, and a synthetic signed synapse graph. A reduced LIF simulation runs for 120 steps; normalized toy-LLM hidden values drive each agent, and normalized regional firing summaries feed back into the next LLM hidden pass. The electrical state is a toy membrane model; the magnetic field is an uncalibrated dipole-style proxy derived from voltage changes; heat, tissue strain, and neurotransmitter levels are unitless activity-driven proxies. None are human measurements or validated thermal, mechanical, electromagnetic, or chemical solvers. This prototype does not model every human brain cell and has no separate astrocyte, oligodendrocyte, microglia, vascular, blood-flow, or pressure agents. These structures and parameters are not derived from human tissue or fitted to human physiology. **Human brain/connectome reproduction has not been attempted**; this view is separate from the software-test result and is not a score for research fidelity.
