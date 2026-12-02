@@ -53,3 +53,18 @@ These are different measures: the paper table/path mapping is 17/17, and the in-
 The 3D view depicts a **schematic human brain**: paired cerebral hemispheres with frontal, parietal, temporal, and occipital lobes, plus the thalamus, cerebellum, and brainstem. It is a hand-authored educational illustration, not a human MRI, anatomical atlas, or connectome reconstruction.
 
 The view contains 500 stateful neuron agents, branched neurites, and a synthetic signed synapse graph. A reduced LIF simulation runs for 120 steps; normalized toy-LLM hidden values drive each agent, and normalized regional firing summaries feed back into the next LLM hidden pass. The electrical state is a toy membrane model; the magnetic field is an uncalibrated dipole-style proxy derived from voltage changes; heat, tissue strain, and neurotransmitter levels are unitless activity-driven proxies. None are human measurements or validated thermal, mechanical, electromagnetic, or chemical solvers. This prototype does not model every human brain cell and has no separate astrocyte, oligodendrocyte, microglia, vascular, blood-flow, or pressure agents. These structures and parameters are not derived from human tissue or fitted to human physiology. **Human brain/connectome reproduction has not been attempted**; this view is separate from the software-test result and is not a score for research fidelity.
+
+## LLM + Agent + RAG Node compositor
+
+The [Node compositor](compositor/public/index.html) combines the LLM, agent, and RAG paper catalogs in one local, interactive workflow. It loads the three CSV catalogs (51 records and nine reading paths), trains a small next-token model on their descriptions, exposes its weight updates, runs BM25 and toy-vector retrieval, and shows grounded extracts, citations, paper switches, ablations, errors, and abstentions. RAG bibliography corrections are recorded in [RAG/modern_rag_papers.csv](RAG/modern_rag_papers.csv) and [RAG/modern_rag_reading_paths.csv](RAG/modern_rag_reading_paths.csv).
+
+Run it from the repository root with Node.js 20 or newer:
+
+```powershell
+npm --prefix compositor test
+npm --prefix compositor start
+```
+
+Then open `http://127.0.0.1:4173`. The server binds to loopback by default; model weights are in memory and reset on restart. The Node workbench is not hosted by GitHub Pages because it needs a running Node server. The existing [LLM demo](https://engineer-e.github.io/AI-Research/LLM/LLM-Test-4.html) and [AI agent demo](https://engineer-e.github.io/AI-Research/AI%20agent/AI-Agent-Research.html) remain available online.
+
+The compositor is an educational integration, not faithful reproductions of the papers: its language model is word-level, vector retrieval is a tiny model-derived approximation, its agent uses fixed local routing, and answers are extractive. Paper controls expose only the registered local behaviors; reference-only switches explicitly report missing methods. No RAG full-text PDFs were supplied, so the RAG corpus is based on the CSV descriptions and linked sources, not full-paper extraction. Its test suite reports software assertions only, not research fidelity or model quality.

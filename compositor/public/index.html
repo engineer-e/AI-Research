@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A local JavaScript workbench for composing tiny LLM, agent, and RAG modules and inspecting their paper ablations.">
+  <title>AI Research · Node Compositor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">AI</div>
+      <div>
+        <h1>AI Research Node Compositor</h1>
+        <p>Compose · inspect · ablate · learn</p>
+      </div>
+    </div>
+    <nav aria-label="Existing research demos">
+      <a href="https://engineer-e.github.io/AI-Research/LLM/LLM-Test-4.html">LLM demo</a>
+      <a href="https://engineer-e.github.io/AI-Research/AI%20agent/AI-Agent-Research.html">Agent labs</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro panel">
+      <div>
+        <p class="eyebrow">LOCAL JAVASCRIPT + NODE.JS · NO EXTERNAL MODEL OR API</p>
+        <h2>One inspectable workflow for LLM + Agent + RAG</h2>
+        <p>This workbench composes three small systems around the repository's 51 paper records. Toggle modules or individual papers, run the same question, and inspect what changed, what failed, and which local sources support the answer.</p>
+      </div>
+      <div class="honesty">
+        <strong>Scope, stated plainly</strong>
+        <span>The language model is a trainable word-level next-token toy. Retrieval is local BM25 and tiny initialized word-vector similarity (updated after training). The answerer is extractive. Paper switches activate only the behaviors listed; the rest are explicitly analogies or references.</span>
+      </div>
+    </section>
+
+    <section class="composer panel" aria-labelledby="composer-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ARCHITECTURE COMPOSER</p>
+          <h2 id="composer-title">Connect the modules</h2>
+        </div>
+        <span id="health-status" class="status-chip">Connecting to Node...</span>
+      </div>
+      <div class="module-switches">
+        <label><input id="module-agent" type="checkbox" checked> <span>Agent planner</span></label>
+        <label><input id="module-rag" type="checkbox" checked> <span>RAG retrieval</span></label>
+        <label><input id="module-llm" type="checkbox" checked> <span>Tiny LLM inspector</span></label>
+      </div>
+      <div class="node-flow" aria-label="Workflow from user task through agent planning, retrieval, generation, and evaluation">
+        <button class="flow-node selected" type="button" data-node="input"><span>01</span><strong>Task</strong><small>Question</small></button>
+        <i aria-hidden="true">→</i>
+        <button class="flow-node" type="button" data-node="agent"><span>02</span><strong>Agent</strong><small>Plan &amp; route</small></button>
+        <i aria-hidden="true">→</i>
+        <button class="flow-node" type="button" data-node="retriever"><span>03</span><strong>Retriever</strong><small>Search 51 records</small></button>
+        <i aria-hidden="true">→</i>
+        <button class="flow-node" type="button" data-node="generator"><span>04</span><strong>Generator</strong><small>Evidence → answer</small></button>
+        <i aria-hidden="true">→</i>
+        <button class="flow-node" type="button" data-node="evaluator"><span>05</span><strong>Evaluator</strong><small>Check + correct</small></button>
+      </div>
+      <p id="node-inspector" class="node-inspector" aria-live="polite">Start with a user question. The complete run is recorded below as an ordered, clickable trace.</p>
+      <div class="query-row">
+        <label class="sr-only" for="query-input">Question or task</label>
+        <textarea id="query-input" rows="2" maxlength="500" placeholder="Example: How does corrective RAG recover from weak retrieval?">How does corrective RAG recover from weak retrieval?</textarea>
+        <div class="button-stack">
+          <button id="run-button" class="button primary" type="button">Run composed workflow</button>
+          <button id="compare-button" class="button secondary" type="button" disabled>Compare selected paper ON / OFF</button>
+        </div>
+      </div>
+      <div class="run-status-row">
+        <span id="run-status" role="status" aria-live="polite">Load the catalog to begin.</span>
+        <span id="selected-paper-readout">Selected paper: none</span>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <div class="main-column">
+        <section class="panel result-panel" aria-labelledby="result-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">LATEST RUN · SOURCE-GROUNDED OUTPUT</p>
+              <h2 id="result-title">Answer &amp; metrics</h2>
+            </div>
+            <span id="result-badge" class="status-chip muted">Not run</span>
+          </div>
+          <pre id="answer-output" class="answer-output">Ask a question to trace it through Agent → RAG → LLM inspection → evaluation.</pre>
+          <div id="metrics-grid" class="metrics-grid"></div>
+          <div class="subheading">
+            <h3>Retrieved evidence</h3>
+            <span id="evidence-count">0 passages</span>
+          </div>
+          <div id="evidence-list" class="evidence-list"><p class="empty-state">No evidence retrieved yet.</p></div>
+        </section>
+
+        <section class="panel trace-panel" aria-labelledby="trace-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ERRORS ARE DATA, NOT SILENT FALLBACKS</p>
+              <h2 id="trace-title">Workflow trace</h2>
+            </div>
+            <span id="trace-count" class="status-chip muted">0 steps</span>
+          </div>
+          <ol id="trace-list" class="trace-list"><li class="empty-state">Run the workflow to inspect each decision and correction.</li></ol>
+        </section>
+
+        <section class="panel model-panel" aria-labelledby="model-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">REAL WEIGHT UPDATES · SMALL, LOCAL MODEL</p>
+              <h2 id="model-title">Train and inspect the tiny language model</h2>
+            </div>
+            <button id="train-button" class="button primary" type="button">Train 3 epochs</button>
+          </div>
+          <p class="help-text">Softmax next-word prediction over the CSV paper descriptions. SGD updates the input/output matrices on the Node process. This is not a Transformer or a full LLM.</p>
+          <div class="training-readouts">
+            <span id="training-progress">Not trained yet</span>
+            <span id="training-loss">Loss: --</span>
+            <span id="training-vocab">Vocabulary: --</span>
+            <span id="training-updates">Updates: 0</span>
+          </div>
+          <div id="loss-chart" class="loss-chart" role="img" aria-label="Training loss by epoch"><span>No training loss recorded.</span></div>
+          <div class="weight-heading">
+            <h3>Input embedding weights</h3>
+            <span>Rows are tokens · columns are dimensions · blue/red show sign</span>
+          </div>
+          <div id="weight-grid" class="weight-grid"><p class="empty-state">Train the model to view live weight values.</p></div>
+          <div class="prediction-row">
+            <span>Next-token probe for the current question:</span>
+            <strong id="next-token-readout">Train the model to inspect a prediction.</strong>
+          </div>
+        </section>
+      </div>
+
+      <aside class="panel papers-panel" aria-labelledby="papers-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">51 PAPERS · EVERY SWITCH IS AUDITED</p>
+            <h2 id="papers-title">Add / remove a paper</h2>
+          </div>
+          <span id="paper-count" class="status-chip muted">Loading...</span>
+        </div>
+        <p class="help-text">Checked papers enable only the listed local mechanism. Unchecked papers remove it. Turning on a reference-only paper logs the missing method and does not pretend to implement it.</p>
+        <div class="collection-tabs" role="tablist" aria-label="Paper collection">
+          <button type="button" data-collection="rag" role="tab" aria-selected="true">RAG</button>
+          <button type="button" data-collection="llm" role="tab" aria-selected="false">LLM</button>
+          <button type="button" data-collection="agent" role="tab" aria-selected="false">Agent</button>
+        </div>
+        <div class="path-row">
+          <label for="path-select">Reading path</label>
+          <select id="path-select"><option value="all">All papers in collection</option></select>
+        </div>
+        <label class="search-label" for="paper-search">Find a paper</label>
+        <input id="paper-search" type="search" placeholder="Title, method, or author">
+        <div class="paper-actions">
+          <button id="select-supported" class="text-button" type="button">Enable runnable demos</button>
+          <button id="clear-collection" class="text-button" type="button">Clear collection</button>
+        </div>
+        <div id="paper-list" class="paper-list" aria-live="polite"><p class="empty-state">Loading local CSV paper records...</p></div>
+        <div class="ablation-box">
+          <strong>How to read an ablation</strong>
+          <p>Compare runs with one paper enabled and disabled while keeping other switches fixed. A score change is a result of this toy system—not proof that the paper improves research benchmarks. If nothing changes, the method is not wired into this pipeline.</p>
+          <div id="comparison-result" class="comparison-result">Select a paper toggle, then compare it ON and OFF.</div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="panel scope-panel">
+      <h2>What this workbench does not claim</h2>
+      <ul>
+        <li>CSV descriptions are not full-paper extraction. The RAG folder contains the supplied paper table and reading-path CSV, not full-text RAG PDFs.</li>
+        <li>The 51 records describe papers; training on them does not reproduce those papers' datasets or experiments.</li>
+        <li>Dense retrieval is based on this tiny trainable word-level model—not DPR, SBERT, or a production vector database. Search and correction are local; no internet lookup occurs.</li>
+        <li>Reference-only switches produce explicit missing-method diagnostics. Partial and analogy labels identify educational approximations, not complete implementations.</li>
+      </ul>
+      <p id="dataset-note" class="dataset-note">Catalog provenance loading...</p>
+    </section>
+  </main>
+  <footer>All code and requests run locally with Node.js. Model weights live in memory and reset when the Node server restarts.</footer>
+</body>
+</html>

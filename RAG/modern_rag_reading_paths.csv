@@ -1,0 +1,14 @@
+﻿Step,Absolute beginner,Builder path,Researcher path
+,"Read only the shortest set that explains dense retrieval, the canonical RAG architecture, retrieval quality, adaptive RAG, and structured retrieval.","Read the papers that explain how retrieval quality, context placement, repair loops, evaluation, and structured retrieval show up in real systems.","Read the papers in order to see how dense retrieval, retrieval-aware language models, and modern adaptive RAG compound into the current field."
+1,Dense Passage Retrieval for Open-Domain Question Answering,Dense Passage Retrieval for Open-Domain Question Answering,Dense Passage Retrieval for Open-Domain Question Answering
+2,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,FiD: Leveraging Passage Retrieval with Generative Models for Open-Domain Question Answering,REALM: Retrieval-Augmented Language Model Pre-Training
+3,Lost in the Middle: How Language Models Use Long Contexts,HyDE: Precise Zero-Shot Dense Retrieval without Relevance Labels,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+4,"Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",REPLUG: Retrieval-Augmented Black-Box Language Models,FiD: Leveraging Passage Retrieval with Generative Models for Open-Domain Question Answering
+5,From Local to Global: A Graph RAG Approach to Query-Focused Summarization,"Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",RETRO: Improving language models by retrieving from trillions of tokens
+6,,Corrective Retrieval Augmented Generation,Atlas: Few-shot Learning with Retrieval Augmented Language Models
+7,,Ragas: Automated Evaluation of Retrieval Augmented Generation,HyDE: Precise Zero-Shot Dense Retrieval without Relevance Labels
+8,,From Local to Global: A Graph RAG Approach to Query-Focused Summarization,REPLUG: Retrieval-Augmented Black-Box Language Models
+9,,,Lost in the Middle: How Language Models Use Long Contexts
+10,,,"Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection"
+11,,,Corrective Retrieval Augmented Generation
+12,,,From Local to Global: A Graph RAG Approach to Query-Focused Summarization
