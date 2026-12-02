@@ -3,153 +3,312 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="An interactive AI-agent research curriculum loaded from the project CSV.">
-  <title>AI Agent Research Pathway</title>
+  <meta name="description" content="A local, deterministic AI-agent loop simulation mapped to the project's AI-agent research papers.">
+  <title>Interactive AI Agent Simulation &amp; Research Demo</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    body { font-family: Inter, sans-serif; background: #090d16; color: #e2e8f0; }
+    body { font-family: Inter, sans-serif; background: #090d16; color: #e2e8f0; overflow-x: hidden; }
     code, pre, .font-mono { font-family: "JetBrains Mono", monospace; }
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-    summary { cursor: pointer; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .pulse-ring { animation: pulseGlow 2.5s infinite; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, .35); }
+      50% { box-shadow: 0 0 18px 4px rgba(56, 189, 248, .15); }
+    }
     :focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
   </style>
 </head>
-<body class="min-h-screen">
-  <header class="sticky top-0 z-20 border-b border-slate-800 bg-slate-900/95 px-4 py-3 backdrop-blur">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-      <a href="../index.html" class="flex items-center gap-3 text-white no-underline">
-        <span class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 font-bold">AI</span>
-        <span>
-          <span class="block text-sm font-bold">AI Agent Research Pathway</span>
-          <span class="block text-xs text-slate-400">An interactive guide to the ideas behind modern agents</span>
-        </span>
-      </a>
+<body class="min-h-screen flex flex-col">
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-30 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg">AG</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">Interactive AI Agent Simulation &amp; Research Demo</h1>
+          <p class="text-xs text-slate-400">Step through a local observe-plan-tool-act-reflect-evaluate loop and inspect its research links</p>
+        </div>
+      </div>
       <nav class="flex flex-wrap gap-2 text-xs">
-        <a class="rounded-lg border border-slate-700 px-3 py-2 text-slate-300 hover:text-white" href="../LLM/LLM-Test-4.html">LLM demo</a>
-        <a class="rounded-lg border border-slate-700 px-3 py-2 text-slate-300 hover:text-white" href="#papers">Research papers</a>
+        <a href="../LLM/LLM-Test-4.html" class="px-3 py-2 rounded-lg border border-slate-700 text-slate-300 hover:text-white">LLM demo</a>
+        <a href="./AI-Agent-Paper-Pathway.html" class="px-3 py-2 rounded-lg border border-slate-700 text-slate-300 hover:text-white">Paper pathway</a>
       </nav>
     </div>
   </header>
 
-  <main class="mx-auto grid max-w-7xl grid-cols-1 gap-4 p-4 lg:grid-cols-12">
-    <section class="rounded-2xl border border-slate-800 bg-gradient-to-br from-indigo-950/80 via-slate-900 to-cyan-950/40 p-5 sm:p-7 lg:col-span-12">
-      <div class="grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-end">
-        <div>
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-cyan-300">Research map / CSV-backed</p>
-          <h1 class="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">From language models to agents that act</h1>
-          <p id="collection-intro" class="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Loading the research history from the CSV...</p>
-          <p id="collection-note" class="mt-2 max-w-3xl text-xs leading-5 text-slate-400"></p>
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="lg:col-span-7 flex flex-col gap-4">
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-xl flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Agent loop state &amp; execution view</span>
+          </div>
+          <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700">
+            <button id="btn-view-flow" type="button" class="px-2.5 py-1 rounded text-[11px] font-semibold bg-cyan-600 text-white">Workflow</button>
+            <button id="btn-view-telemetry" type="button" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300">Run telemetry</button>
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
-          <div class="rounded-xl border border-slate-700 bg-slate-950/60 p-3"><span class="text-[10px] uppercase text-slate-500">Papers</span><strong id="stat-papers" class="mt-1 block font-mono text-xl text-cyan-200">--</strong></div>
-          <div class="rounded-xl border border-slate-700 bg-slate-950/60 p-3"><span class="text-[10px] uppercase text-slate-500">Core</span><strong id="stat-core" class="mt-1 block font-mono text-xl text-emerald-200">--</strong></div>
-          <div class="rounded-xl border border-slate-700 bg-slate-950/60 p-3"><span class="text-[10px] uppercase text-slate-500">Sections</span><strong id="stat-sections" class="mt-1 block font-mono text-xl text-violet-200">--</strong></div>
-          <div class="rounded-xl border border-slate-700 bg-slate-950/60 p-3"><span class="text-[10px] uppercase text-slate-500">Year span</span><strong id="stat-years" class="mt-1 block font-mono text-xl text-amber-200">--</strong></div>
+        <div class="mb-2 rounded-lg border border-indigo-500/20 bg-slate-950/80 p-2.5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
+            <div><span class="text-slate-500 uppercase">Run status</span><span id="agent-status" class="block font-mono text-cyan-200">Ready</span></div>
+            <div><span class="text-slate-500 uppercase">Current stage</span><span id="agent-stage-readout" class="block font-mono text-violet-200">Waiting</span></div>
+            <div><span class="text-slate-500 uppercase">Local tool</span><span id="agent-tool-readout" class="block font-mono text-emerald-200">Not selected</span></div>
+            <div><span class="text-slate-500 uppercase">Task score*</span><span id="agent-score-readout" class="block font-mono text-amber-200">--</span></div>
+          </div>
+          <p class="mt-2 text-[10px] leading-relaxed text-slate-500">A deterministic JavaScript teaching simulator, not an LLM or autonomous production agent. Tools are limited to arithmetic, local CSV paper search, and a text-only task planner; no network browsing or external actions are performed. *The score is an illustrative completion rubric, not a research benchmark.</p>
         </div>
-      </div>
-      <div class="mt-5 flex flex-wrap items-center gap-3">
-        <span id="load-status" role="status" aria-live="polite" class="text-xs text-slate-400">Loading ai_agents_papers.csv...</span>
-        <label class="cursor-pointer rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs text-slate-300 hover:border-cyan-500 hover:text-white">
-          Load CSV file
-          <input id="csv-file" type="file" accept=".csv,text/csv" class="sr-only">
-        </label>
-        <a href="./ai_agents_papers.csv" download class="text-xs text-cyan-300 underline underline-offset-2">Download source CSV</a>
-      </div>
-    </section>
 
-    <section class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 lg:col-span-12" aria-labelledby="process-title">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-indigo-300">Conceptual synthesis</p>
-          <h2 id="process-title" class="mt-1 text-lg font-bold text-white">How the research ideas fit an agent loop</h2>
+        <div id="agent-flow-view" class="rounded-lg border border-slate-800 bg-slate-950 p-3 min-h-[265px]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Observe → plan → select → act → reflect → evaluate</span>
+            <span id="loop-progress" class="font-mono text-[10px] text-slate-500">0 / 6 steps</span>
+          </div>
+          <ol id="agent-stage-pills" class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2"></ol>
+          <div class="mt-3 rounded-lg border border-slate-800 bg-slate-900/80 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Task objective</div>
+            <p id="observed-task" class="mt-1 text-xs leading-5 text-slate-200">Enter a task below, then run one step at a time or complete the loop.</p>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2">
+              <div class="rounded bg-slate-950 p-2">
+                <div class="text-[10px] uppercase text-slate-500">Plan selected</div>
+                <p id="selected-plan" class="mt-1 text-[11px] text-violet-200">No plan yet.</p>
+              </div>
+              <div class="rounded bg-slate-950 p-2">
+                <div class="text-[10px] uppercase text-slate-500">Latest tool result</div>
+                <p id="selected-tool-result" class="mt-1 text-[11px] text-emerald-200">No tool has run.</p>
+              </div>
+            </div>
+            <div class="mt-2 rounded bg-slate-950 p-2">
+              <div class="text-[10px] uppercase text-slate-500">Final response</div>
+              <p id="agent-final-answer" class="mt-1 text-xs leading-5 text-slate-200">The result will appear here after the evaluation step.</p>
+            </div>
+          </div>
         </div>
-        <p class="max-w-2xl text-xs leading-5 text-slate-400">A learning map, not a claim that one paper implements the whole system. Real agents need an environment, explicit tool permissions, state, and evaluation.</p>
-      </div>
-      <ol class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-        <li class="rounded-xl border border-cyan-500/30 bg-slate-950 p-3"><span class="font-mono text-[10px] text-cyan-300">01 / OBSERVE</span><h3 class="mt-1 text-sm font-semibold">Ground in context</h3><p class="mt-1 text-[11px] leading-5 text-slate-400">Read the task and environment; browse or retrieve evidence when needed.</p><p class="mt-2 text-[10px] text-cyan-200">WebGPT · WebArena</p></li>
-        <li class="rounded-xl border border-violet-500/30 bg-slate-950 p-3"><span class="font-mono text-[10px] text-violet-300">02 / PLAN</span><h3 class="mt-1 text-sm font-semibold">Choose a strategy</h3><p class="mt-1 text-[11px] leading-5 text-slate-400">Reason about actions, branch over options, and check feasibility.</p><p class="mt-2 text-[10px] text-violet-200">ReAct · Tree of Thoughts · SayCan</p></li>
-        <li class="rounded-xl border border-emerald-500/30 bg-slate-950 p-3"><span class="font-mono text-[10px] text-emerald-300">03 / SELECT</span><h3 class="mt-1 text-sm font-semibold">Pick a tool</h3><p class="mt-1 text-[11px] leading-5 text-slate-400">Match an intended action to an available, grounded tool interface.</p><p class="mt-2 text-[10px] text-emerald-200">Toolformer · Gorilla · PAL</p></li>
-        <li class="rounded-xl border border-amber-500/30 bg-slate-950 p-3"><span class="font-mono text-[10px] text-amber-300">04 / ACT</span><h3 class="mt-1 text-sm font-semibold">Execute and observe</h3><p class="mt-1 text-[11px] leading-5 text-slate-400">Run the action, inspect its result, then revise the next step.</p><p class="mt-2 text-[10px] text-amber-200">ReAct · HuggingGPT · SWE-agent</p></li>
-        <li class="rounded-xl border border-pink-500/30 bg-slate-950 p-3"><span class="font-mono text-[10px] text-pink-300">05 / REMEMBER</span><h3 class="mt-1 text-sm font-semibold">Reflect and reuse</h3><p class="mt-1 text-[11px] leading-5 text-slate-400">Store useful outcomes, skills, or lessons for longer tasks.</p><p class="mt-2 text-[10px] text-pink-200">Reflexion · Voyager · Generative Agents</p></li>
-        <li class="rounded-xl border border-orange-500/30 bg-slate-950 p-3"><span class="font-mono text-[10px] text-orange-300">06 / EVALUATE</span><h3 class="mt-1 text-sm font-semibold">Measure and improve</h3><p class="mt-1 text-[11px] leading-5 text-slate-400">Test outcomes in realistic environments; coordinate roles only when useful.</p><p class="mt-2 text-[10px] text-orange-200">AgentBench · CAMEL · AutoGen · MetaGPT</p></li>
-      </ol>
-    </section>
-
-    <section id="papers" class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 lg:col-span-8">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">Read in sequence</p>
-          <h2 class="mt-1 text-lg font-bold text-white">AI-agent paper pathway</h2>
+        <div id="agent-telemetry-view" class="hidden rounded-lg border border-slate-800 bg-slate-950 p-3 min-h-[265px]">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Run telemetry (simulated internal state)</div>
+          <pre id="agent-telemetry" class="mt-3 whitespace-pre-wrap break-words text-[11px] leading-5 text-emerald-200">No run data yet.</pre>
         </div>
-        <span id="result-count" class="font-mono text-xs text-slate-400" aria-live="polite">0 papers</span>
-      </div>
-      <div class="mt-4 grid gap-2 sm:grid-cols-3">
-        <label class="text-[10px] uppercase tracking-wide text-slate-500">Search papers
-          <input id="search-input" type="search" placeholder="Title, author, idea..." class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs normal-case tracking-normal text-white placeholder:text-slate-600">
-        </label>
-        <label class="text-[10px] uppercase tracking-wide text-slate-500">Research section
-          <select id="section-filter" class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs normal-case tracking-normal text-white"><option value="">All sections</option></select>
-        </label>
-        <label class="text-[10px] uppercase tracking-wide text-slate-500">Reading priority
-          <select id="priority-filter" class="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs normal-case tracking-normal text-white">
-            <option value="">All priorities</option>
-            <option>Must read</option>
-            <option>Should know</option>
-            <option>Reference</option>
-          </select>
-        </label>
-      </div>
-      <div id="reading-path-note" class="mt-3 rounded-lg border border-indigo-500/20 bg-indigo-950/20 p-3 text-xs leading-5 text-slate-300">The first four sections are the 12-paper core sequence; Builder Bonus adds five optional implementation and evaluation perspectives.</div>
-      <div id="paper-groups" class="mt-4 space-y-4" aria-live="polite"></div>
-      <p id="empty-state" class="hidden mt-5 rounded-lg border border-amber-500/30 bg-amber-950/20 p-4 text-sm text-amber-100">No papers match those filters. Change or clear a filter to continue.</p>
-    </section>
-
-    <aside class="flex flex-col gap-4 lg:col-span-4">
-      <section class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-        <p class="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-300">A practical reading order</p>
-        <h2 class="mt-1 text-lg font-bold text-white">Build the mental model</h2>
-        <ol class="mt-3 space-y-3 text-xs leading-5 text-slate-300">
-          <li><span class="font-mono text-cyan-300">1.</span> Start with ReAct, then compare WebGPT and Toolformer to see how action and tool use enter the loop.</li>
-          <li><span class="font-mono text-cyan-300">2.</span> Read Gorilla, Tree of Thoughts, and Reflexion for tool choice, search, and feedback after failure.</li>
-          <li><span class="font-mono text-cyan-300">3.</span> Add memory and skill accumulation with Generative Agents and Voyager.</li>
-          <li><span class="font-mono text-cyan-300">4.</span> Compare multi-agent work with benchmarks and real task environments; ask what is measured, not just what looks impressive.</li>
-          <li><span class="font-mono text-cyan-300">5.</span> Use the Builder Bonus to explore execution, grounding, routing, and explicit workflow structure.</li>
-        </ol>
-        <p class="mt-4 border-t border-slate-800 pt-3 text-[11px] leading-5 text-slate-500">The suggested order is a study aid. It does not assert that every paper depends directly on the previous one.</p>
+        <div class="mt-3 flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-[10px] uppercase tracking-wide text-slate-500">Stage inspector</span>
+          <div id="stage-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <p id="stage-readout" class="mt-2 text-[10px] text-slate-400">Select a process stage to inspect its logic, formula, and CSV-linked references.</p>
+        <details class="mt-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-[10px] leading-relaxed text-slate-400">
+          <summary class="cursor-pointer font-semibold text-cyan-300">How this agent simulation works and where it stops</summary>
+          <ul class="mt-2 list-disc space-y-1 pl-4">
+            <li><strong class="text-slate-200">Observe and plan:</strong> fixed JavaScript rules classify the task and produce a small set of heuristic plans. There is no model-generated reasoning.</li>
+            <li><strong class="text-slate-200">Tools:</strong> a safe arithmetic parser, keyword search over the local 17-paper CSV, and a text-only task decomposition helper. The calculator never uses eval().</li>
+            <li><strong class="text-slate-200">Memory:</strong> optional in-page session notes demonstrate feedback; memory is cleared on reload and is not persistent storage.</li>
+            <li><strong class="text-slate-200">Research fidelity:</strong> paper toggles alter only explicitly mapped teaching behaviors. The demo does not reproduce the cited models, datasets, experiments, or benchmark scores.</li>
+          </ul>
+        </details>
       </section>
-      <section class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-        <h2 class="text-sm font-bold text-white">How this connects to the LLM demo</h2>
-        <p class="mt-2 text-xs leading-5 text-slate-400">The companion <a href="../LLM/LLM-Test-4.html" class="text-cyan-300 underline underline-offset-2">LLM architecture demo</a> illustrates a local toy language-model forward pass and has its own research table. This page presents AI-agent papers as a curriculum and conceptual workflow. Neither page runs the cited agent systems or reproduces their experiments.</p>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>Live JavaScript Agent Sandbox</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">Local deterministic simulator</span>
+            </h2>
+            <p class="text-xs text-slate-400">Try a calculation, search the research CSV, or ask for a text-only task breakdown.</p>
+          </div>
+          <label class="text-xs text-slate-400">Plan breadth
+            <input id="plan-breadth" type="range" min="1" max="3" step="1" value="3" class="ml-1 w-20 accent-cyan-500">
+            <span id="plan-breadth-value" class="font-mono text-cyan-300">3</span>
+          </label>
+        </div>
+        <div class="mb-3 rounded-lg bg-slate-950 border border-emerald-500/30 p-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs">
+              <span class="font-bold text-emerald-400">Simulation controls:</span>
+              <span id="method-status" class="text-slate-300 font-mono">Loading research CSV...</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+              <label class="flex items-center gap-1 text-slate-300"><input id="tools-enabled" type="checkbox" checked class="accent-cyan-500"> Local tools</label>
+              <label class="flex items-center gap-1 text-slate-300"><input id="memory-enabled" type="checkbox" checked class="accent-cyan-500"> Session memory</label>
+              <button id="btn-clear-memory" type="button" class="text-amber-300 underline">Clear memory</button>
+            </div>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <label for="tool-mode" class="text-[10px] uppercase text-slate-500">Tool routing</label>
+            <select id="tool-mode" class="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200">
+              <option value="auto">Auto route</option>
+              <option value="paper-search">Local paper search</option>
+              <option value="calculator">Safe calculator</option>
+              <option value="task-planner">Task breakdown</option>
+            </select>
+            <span class="text-[10px] text-slate-500">Routing is fixed code, not a learned policy.</span>
+          </div>
+          <label class="mt-2 inline-flex cursor-pointer items-center gap-2 text-[10px] text-cyan-300 underline">
+            Load CSV file for local-file browsing
+            <input id="csv-file" type="file" accept=".csv,text/csv" class="text-[10px] text-slate-300">
+          </label>
+        </div>
+        <label for="task-input" class="mb-1 block text-[10px] uppercase tracking-wider text-slate-400">Task prompt</label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <textarea id="task-input" maxlength="400" rows="3" class="flex-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono resize-y" placeholder="Example: Find papers about agents that learn from failure">Find papers about agents that learn from failure</textarea>
+          <div class="flex sm:flex-col gap-2">
+            <button id="btn-step-agent" type="button" class="flex-1 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">Step agent</button>
+            <button id="btn-run-agent" type="button" class="flex-1 px-3 py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-xs font-bold pulse-ring">Run full loop</button>
+            <button id="btn-reset-agent" type="button" class="flex-1 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-bold">Reset run</button>
+          </div>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <button type="button" data-example="Calculate (18 + 6) / 3" class="example-btn rounded border border-slate-700 px-2 py-1 text-[10px] text-cyan-200 hover:bg-slate-800">Example: calculator</button>
+          <button type="button" data-example="Find papers about agents that learn from failure" class="example-btn rounded border border-slate-700 px-2 py-1 text-[10px] text-cyan-200 hover:bg-slate-800">Example: paper search</button>
+          <button type="button" data-example="Plan a three-step weekly study schedule" class="example-btn rounded border border-slate-700 px-2 py-1 text-[10px] text-cyan-200 hover:bg-slate-800">Example: task plan</button>
+        </div>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Current plan candidates</div>
+            <div id="plan-candidates" class="min-h-[40px] space-y-1 text-[11px] text-slate-300">No plan generated.</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">In-page session memory</div>
+            <div id="memory-list" class="min-h-[40px] space-y-1 text-[11px] text-slate-300">No memory notes recorded.</div>
+          </div>
+        </div>
+        <div class="mt-3 bg-slate-950 border border-cyan-500/30 rounded-lg p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] uppercase tracking-wider text-cyan-400 font-bold">Agent Execution Trace (State + Local Tool Results)</span>
+            <span class="text-[10px] text-slate-400 font-mono">Select a trace step to inspect implementation and papers</span>
+          </div>
+          <div class="mb-2 p-2.5 rounded bg-amber-950/30 border border-amber-500/40 text-[11px] text-slate-300">
+            <div class="font-bold text-amber-300">Simulation limits</div>
+            <p class="mt-0.5 leading-relaxed">The "planner" and "router" are deterministic heuristics; the text does not come from an LLM. Tool actions are local and read-only except for temporary in-memory notes. Paper-related toggles are analogies or partial mechanisms, not reproductions.</p>
+          </div>
+          <div id="live-trace-steps" class="space-y-2 max-h-[320px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Interactive Curriculum &amp; Agent-Loop Ablation Lab</h2>
+            <p class="text-[11px] text-slate-400">Switch mapped toy behaviors on or off, then run the same task again. Disabled/reference-only papers do not change the simulation.</p>
+          </div>
+          <div class="flex flex-wrap gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+            <button data-path="all" type="button" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-cyan-600 text-white">All Papers</button>
+            <button data-path="core" type="button" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300">Core 12</button>
+            <button data-path="bonus" type="button" class="path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold text-slate-300">Builder Bonus</button>
+          </div>
+        </div>
+        <section class="mb-3 rounded-lg bg-slate-950/80 border border-indigo-500/30 p-3" aria-labelledby="history-heading">
+          <h3 id="history-heading" class="text-xs font-bold uppercase tracking-wider text-indigo-300">AI agent research history</h3>
+          <p id="research-history-intro" class="mt-1 text-xs text-slate-200 leading-relaxed">Loading CSV overview...</p>
+          <p id="research-collection-note" class="mt-1 text-[11px] text-slate-400 leading-relaxed"></p>
+          <div id="research-era-roadmap" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </section>
+        <div id="ablation-diagnostics-box" class="mb-3 p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/40 text-xs">
+          <div class="font-bold text-emerald-300">Paper-toggle simulation loading</div>
+          <div class="text-slate-300 mt-0.5">Toy effects only; paper-toggle changes are not research reproductions.</div>
+        </div>
+        <section class="mb-3 rounded-lg bg-slate-950 border border-amber-500/30 p-3 text-xs" aria-labelledby="paper-coverage-heading">
+          <h3 id="paper-coverage-heading" class="font-bold text-amber-300">Paper implementation audit</h3>
+          <p id="paper-coverage-summary" class="mt-1 text-slate-200">Waiting for the CSV.</p>
+          <p class="mt-1 text-slate-400">"Partial" and "analogy" refer only to this toy implementation; neither means that the paper's method or experiments have been reproduced.</p>
+        </section>
+        <div id="paper-cards-grid" class="grid grid-cols-1 gap-3 max-h-[650px] overflow-y-auto pr-1"></div>
+      </section>
+    </div>
+
+    <aside class="lg:col-span-5 flex flex-col">
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col h-full">
+        <div class="border-b border-slate-800 pb-3 mb-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="inspector-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">AGENT STAGE 01</span>
+            <button id="btn-copy-code" type="button" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Copy Annotated Code</button>
+          </div>
+          <h2 id="inspector-title" class="text-lg font-bold text-white mt-2">Observe: Parse the task</h2>
+          <p id="inspector-subtitle" class="text-xs text-slate-400 mt-1">Convert the user's task into a bounded local intent using explicit rules.</p>
+        </div>
+        <div class="bg-slate-950/90 border border-indigo-500/30 rounded-lg p-3 mb-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-400 mb-1">Research References from CSV</div>
+          <div id="inspector-citations" class="space-y-2 text-xs text-slate-300"><p class="text-slate-500">Load the paper CSV to see references mapped to this stage.</p></div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 mb-3">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Decision rule illustrated</div>
+          <div id="inspector-formula" class="font-mono text-xs sm:text-sm text-emerald-300 bg-slate-900/90 p-2.5 rounded border border-slate-800 overflow-x-auto">intent(task) → local observation</div>
+          <p id="inspector-formula-desc" class="text-xs text-slate-400 mt-1.5">This describes a small deterministic teaching rule, not a learned policy.</p>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 mb-3 flex items-center justify-between text-xs font-mono">
+          <span class="text-slate-400">Live State Output:</span>
+          <span id="inspector-tensor-shape" class="text-amber-300">Waiting for first run</span>
+        </div>
+        <div class="flex-1 flex flex-col min-h-[320px]">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5 font-mono">
+            <span id="inspector-filename">agent/observe.js</span>
+            <span>Annotated local implementation</span>
+          </div>
+          <pre id="inspector-code" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg p-3 text-[11px] leading-relaxed text-slate-200 overflow-auto font-mono"></pre>
+        </div>
       </section>
     </aside>
 
-    <section class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 lg:col-span-12">
+    <section class="lg:col-span-12 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
       <details id="validation-suite">
-        <summary class="text-sm font-bold text-cyan-300">Validation &amp; test process</summary>
-        <p class="mt-2 text-xs leading-5 text-slate-400">Unit checks validate CSV quoting, schema, paper counts, and source links. Widget checks exercise search and filters. Integration checks verify that loaded CSV records reach the grouped paper cards and that filters update rendered results. These are software checks, not research-quality scores or evidence that an agent is autonomous.</p>
-        <div class="mt-3 flex flex-wrap items-center gap-3">
-          <button id="run-tests" type="button" class="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-600">Run validation tests</button>
-          <span id="test-summary" role="status" aria-live="polite" class="font-mono text-xs text-slate-300">Not run</span>
+        <summary class="cursor-pointer text-sm font-bold text-cyan-300">Validation &amp; test process</summary>
+        <p class="mt-2 text-xs text-slate-300">Unit checks cover the CSV schema, safe arithmetic parser, paper mappings, and local search. Widget checks cover stage inspection, paper filters, and method toggles. Integration checks run tasks through observation, planning, tool selection, action, reflection, and evaluation. Pass rates validate this toy software only; they do not measure agent capability or paper fidelity.</p>
+        <div class="mt-3 flex items-center gap-3">
+          <button id="btn-run-tests" type="button" class="px-3 py-1.5 rounded bg-cyan-700 hover:bg-cyan-600 text-xs font-bold text-white">Run validation tests</button>
+          <span id="test-suite-summary" role="status" aria-live="polite" class="text-xs font-mono text-slate-300">Not run</span>
         </div>
-        <ol id="test-results" class="mt-3 space-y-1 text-xs text-slate-300"></ol>
+        <ol id="test-suite-results" class="mt-2 space-y-1 text-xs font-mono text-slate-300"></ol>
       </details>
     </section>
   </main>
 
+  <div id="toast-box" role="status" aria-live="polite" class="fixed bottom-4 right-4 bg-slate-800 border border-cyan-500/50 text-white text-xs px-4 py-2.5 rounded-lg shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">Notification</div>
+
   <script>
     (() => {
       "use strict";
+
       const CSV_URL = new URL("./ai_agents_papers.csv", window.location.href);
-      const EXPECTED_HEADERS = [
+      const HEADERS = [
         "history", "History - Sub topics - Description", "core papers", "Papers Title",
         "Paper Description", "Author", "Year", "Level", "Required", "Why it matters",
         "What changed after this", "Who should read", "Url"
       ];
-      const state = { papers: [], sections: [], introduction: "", collectionNote: "" };
-      const byId = (id) => document.getElementById(id);
+      const STAGES = [
+        { id: "observe", label: "Observe", title: "Observe: Parse the task", file: "agent/observe.js", formula: "observation = classify(taskText)", subtitle: "Convert the user's task into a bounded local intent using explicit rules.", papers: ["2210.03629", "2112.09332"], code: `function observeTask(taskText) {\n  const expression = extractArithmeticExpression(taskText);\n  if (expression) return { intent: \"calculate\", expression };\n  if (/paper|research|agent|tool/i.test(taskText)) {\n    return { intent: \"local-paper-search\", query: taskText };\n  }\n  return { intent: \"task-breakdown\", goal: taskText.trim() };\n}\n// Rule-based classification; no model inference.` },
+        { id: "plan", label: "Plan", title: "Plan: Compare bounded options", file: "agent/plan.js", formula: "plan* = argmax(planCandidates, fixedHeuristicScore)", subtitle: "Optionally compare a few hard-coded plan templates and select by task-type match.", papers: ["2305.10601"], code: `function createPlanCandidates(intent, breadth) {\n  const candidates = [\n    { name: \"Use a matching local tool\", score: intent === \"calculate\" ? 3 : 2 },\n    { name: \"Search local research data\", score: intent === \"local-paper-search\" ? 3 : 1 },\n    { name: \"Create a text-only breakdown\", score: intent === \"task-breakdown\" ? 3 : 1 }\n  ];\n  return candidates.slice(0, breadth).sort((a, b) => b.score - a.score);\n}\n// This fixed heuristic is not Tree-of-Thoughts reproduction.` },
+        { id: "select", label: "Select tool", title: "Select: Route to an allowlisted tool", file: "agent/tool-router.js", formula: "tool = allowlist ∩ intent(task)", subtitle: "Choose only among the calculator, CSV search, and task breakdown tools.", papers: ["2302.04761", "2305.15334", "2211.10435"], code: `const LOCAL_TOOLS = [\n  \"calculator\",\n  \"paper-search\",\n  \"task-planner\"\n];\nfunction routeTool(intent, preference) {\n  if (preference !== \"auto\") return preference;\n  if (intent === \"calculate\") return \"calculator\";\n  if (intent === \"local-paper-search\") return \"paper-search\";\n  return \"task-planner\";\n}\n// No network APIs or arbitrary code execution.` },
+        { id: "act", label: "Act", title: "Act: Execute one local tool", file: "agent/tools.js", formula: "result = toolRegistry[selectedTool](validatedInput)", subtitle: "Execute a side-effect-bounded local function and retain its output as an observation.", papers: ["2302.04761", "2211.10435", "2305.16291"], code: `function executeLocalTool(tool, input) {\n  if (tool === \"calculator\") return calculateSafely(input.expression);\n  if (tool === \"paper-search\") return searchLocalPapers(input.query);\n  if (tool === \"task-planner\") return createTaskBreakdown(input.goal);\n  throw new RangeError(\"Tool is not allowlisted.\");\n}\n// Calculator uses a parser; never eval user text.` },
+        { id: "reflect", label: "Reflect", title: "Reflect: Inspect outcome and memory", file: "agent/reflect.js", formula: "reflection = summarize(toolResult, priorSessionNotes)", subtitle: "Expose tool results to the next step and optionally record a short in-page lesson.", papers: ["2303.11366", "2304.03442", "2305.16291"], code: `function reflectOnResult(run, memoryEnabled, reflexionEnabled) {\n  run.observation = run.toolResult?.summary || run.error;\n  if (!run.toolResult?.ok && memoryEnabled && reflexionEnabled) {\n    sessionMemory.push({ goal: run.goal, lesson: run.error });\n  }\n  return run.observation;\n}\n// Temporary page memory only; no weight updates.` },
+        { id: "evaluate", label: "Evaluate", title: "Evaluate: Check completion", file: "agent/evaluate.js", formula: "score = 60·success + 20·output + 10·feedback + 10·evalToggle", subtitle: "Report a transparent illustrative completion score and whether the local tool returned a result.", papers: ["2308.03688", "2307.13854"], code: `function evaluateRun(run, feedbackEnabled, evalEnabled) {\n  const success = Boolean(run.toolResult?.ok);\n  const score = evalEnabled\n    ? (success ? 60 : 0) + (run.toolResult?.summary ? 20 : 0)\n      + (feedbackEnabled ? 10 : 0) + 10\n    : null;\n  return { success, score };\n}\n// Not an AgentBench/WebArena benchmark score.` }
+      ];
+
+      const IMPLEMENTATIONS = {
+        "2210.03629": { key: "react", level: "partial", note: "The simulator executes observable stages and carries a local tool result forward; it has no language-model reasoning or open-ended action loop." },
+        "2305.10601": { key: "tree", level: "analogy", note: "A few fixed plan templates are ranked with hand-written scores; this is not Tree-of-Thoughts search or model-generated branching." },
+        "2302.04761": { key: "toolformer", level: "analogy", note: "A deterministic intent router calls a local allowlist; it does not train a model to learn tool calls." },
+        "2305.15334": { key: "gorilla", level: "analogy", note: "The app has a tiny hard-coded local tool registry, not a massive API catalog or APIBench grounding." },
+        "2303.11366": { key: "reflexion", level: "partial", note: "A failed local tool call can save an in-page lesson; no verbal RL loop, retries, or model updates are implemented." },
+        "2304.03442": { key: "generative", level: "analogy", note: "The app can retain brief in-page notes; it has no simulated society, daily schedule, or generative-agent memory architecture." },
+        "2305.16291": { key: "voyager", level: "analogy", note: "Optional page memory is illustrative only; there is no Minecraft environment, skill code generation, or lifelong learning." },
+        "2211.10435": { key: "pal", level: "partial", note: "A safe arithmetic parser acts as a narrow program-aided tool; the model does not generate programs or solve the paper's benchmark." },
+        "2308.03688": { key: "agentbench", level: "analogy", note: "The app reports a tiny local completion rubric, not AgentBench tasks, environments, or published metrics." }
+      };
+
+      const state = {
+        papers: [],
+        sections: [],
+        intro: "",
+        collectionNote: "",
+        activeMethods: {},
+        selectedPath: "all",
+        selectedStageId: "observe",
+        viewMode: "flow",
+        run: null,
+        memory: []
+      };
+      const $ = (id) => document.getElementById(id);
+      const activeKeys = () => Object.values(IMPLEMENTATIONS).map((item) => item.key);
+      activeKeys().forEach((key) => { state.activeMethods[key] = true; });
 
       function parseCsv(text) {
         const rows = [];
@@ -175,7 +334,7 @@
           } else if (char === "\n" || char === "\r") {
             if (char === "\r" && text[i + 1] === "\n") i += 1;
             row.push(field);
-            if (row.some((value) => value.trim() !== "")) rows.push(row);
+            if (row.some((cell) => cell.trim())) rows.push(row);
             row = [];
             field = "";
           } else {
@@ -183,38 +342,49 @@
           }
         }
         if (quoted) throw new Error("CSV contains an unclosed quoted field.");
-        if (field.length > 0 || row.length > 0) {
+        if (field.length || row.length) {
           row.push(field);
-          if (row.some((value) => value.trim() !== "")) rows.push(row);
+          if (row.some((cell) => cell.trim())) rows.push(row);
         }
         return rows;
       }
 
+      function sourceUrl(value) {
+        const direct = value.trim().match(/^https:\/\/[^\s]+$/i);
+        if (direct) return direct[0];
+        const match = value.trim().match(/^\[(\d{4}\.\d{4,5})\]/);
+        return match ? `https://arxiv.org/abs/${match[1]}` : "";
+      }
+
       function parseResearchCsv(text) {
         const rows = parseCsv(text);
-        if (rows.length < 3) throw new Error("CSV must include a header, collection overview, and paper rows.");
-        const headers = rows[0].map((value) => value.replace(/^\uFEFF/, "").trim());
-        if (headers.length !== EXPECTED_HEADERS.length || EXPECTED_HEADERS.some((header, i) => headers[i] !== header)) {
-          throw new Error("CSV headers do not match the expected AI-agent paper schema.");
+        if (rows.length < 3) throw new Error("Expected a header, collection overview, and paper rows.");
+        const headers = rows[0].map((cell) => cell.replace(/^\uFEFF/, "").trim());
+        if (headers.length !== HEADERS.length || HEADERS.some((header, i) => headers[i] !== header)) {
+          throw new Error("AI-agent CSV columns do not match the expected schema.");
         }
-        const overview = rows[1];
         const papers = rows.slice(2).map((values, index) => {
-          if (values.length !== headers.length) throw new Error(`CSV row ${index + 3} has ${values.length} fields; expected ${headers.length}.`);
-          const paper = Object.fromEntries(headers.map((header, i) => [header, values[i].trim()]));
-          if (!paper["Papers Title"]) throw new Error(`CSV row ${index + 3} is missing a paper title.`);
-          const year = Number(paper.Year);
-          if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error(`CSV row ${index + 3} has an invalid publication year.`);
-          paper.year = year;
+          if (values.length !== HEADERS.length) throw new Error(`CSV row ${index + 3} has an unexpected number of columns.`);
+          const paper = Object.fromEntries(HEADERS.map((header, i) => [header, values[i].trim()]));
+          paper.year = Number(paper.Year);
           paper.order = index + 1;
-          paper.sourceUrl = resolveSourceUrl(paper.Url);
+          paper.sourceUrl = sourceUrl(paper.Url);
+          paper.arxivId = (paper.Url.match(/^\[(\d{4}\.\d{4,5})\]/) || [])[1] || "";
+          paper.implementation = IMPLEMENTATIONS[paper.arxivId] || {
+            key: "",
+            level: "reference-only",
+            note: "This paper is included as research context; its defining method is not implemented in this simulator."
+          };
+          if (!paper["Papers Title"] || !Number.isInteger(paper.year) || !paper.sourceUrl) {
+            throw new Error(`CSV row ${index + 3} is missing a valid title, year, or HTTPS source.`);
+          }
           return paper;
         });
         const sections = [];
         papers.forEach((paper) => {
-          const name = paper.history;
-          let section = sections.find((item) => item.name === name);
+          let section = sections.find((item) => item.name === paper.history);
           if (!section) {
-            section = { name, description: paper["History - Sub topics - Description"], papers: [] };
+            section = { name: paper.history, description: paper["History - Sub topics - Description"], papers: [] };
             sections.push(section);
           }
           section.papers.push(paper);
@@ -222,16 +392,269 @@
         return {
           papers,
           sections,
-          introduction: (overview[0] || "").trim(),
-          collectionNote: (overview[2] || "").trim()
+          intro: rows[1][0].trim(),
+          collectionNote: rows[1][2].trim()
         };
       }
 
-      function resolveSourceUrl(value) {
-        const input = value.trim();
-        if (/^https:\/\/[^\s]+$/i.test(input)) return input;
-        const arxiv = input.match(/^\[(\d{4}\.\d{4,5})\]/);
-        return arxiv ? `https://arxiv.org/abs/${arxiv[1]}` : "";
+      function parseMath(expression) {
+        const tokens = [];
+        let index = 0;
+        const tokenPattern = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|([()+*/-]))/y;
+        while (index < expression.length) {
+          if (!expression.slice(index).trim()) break;
+          tokenPattern.lastIndex = index;
+          const match = tokenPattern.exec(expression);
+          if (!match) throw new Error("Calculator accepts only numbers, parentheses, and + - * / operators.");
+          tokens.push(match[1] !== undefined ? Number(match[1]) : match[2]);
+          index = tokenPattern.lastIndex;
+        }
+        if (!tokens.length || !tokens.some((token) => typeof token === "string" && "+-*/".includes(token))) {
+          throw new Error("Enter an arithmetic expression containing at least one operator.");
+        }
+        let cursor = 0;
+        function factor() {
+          const token = tokens[cursor++];
+          if (token === "+" || token === "-") {
+            const value = factor();
+            return token === "-" ? -value : value;
+          }
+          if (token === "(") {
+            const value = expressionValue();
+            if (tokens[cursor++] !== ")") throw new Error("Calculator expression has an unmatched parenthesis.");
+            return value;
+          }
+          if (typeof token !== "number" || !Number.isFinite(token)) throw new Error("Expected a number.");
+          return token;
+        }
+        function term() {
+          let value = factor();
+          while (tokens[cursor] === "*" || tokens[cursor] === "/") {
+            const operator = tokens[cursor++];
+            const right = factor();
+            if (operator === "/" && right === 0) throw new Error("Division by zero is not allowed.");
+            value = operator === "*" ? value * right : value / right;
+          }
+          return value;
+        }
+        function expressionValue() {
+          let value = term();
+          while (tokens[cursor] === "+" || tokens[cursor] === "-") {
+            const operator = tokens[cursor++];
+            const right = term();
+            value = operator === "+" ? value + right : value - right;
+          }
+          return value;
+        }
+        const result = expressionValue();
+        if (cursor !== tokens.length) throw new Error("Calculator expression has trailing or unmatched input.");
+        if (!Number.isFinite(result)) throw new Error("Calculator result is not finite.");
+        return result;
+      }
+
+      function extractMath(text) {
+        const candidates = text.match(/[0-9.+*/()\- ]+/g) || [];
+        return candidates
+          .filter((candidate) => /\d/.test(candidate) && /[+*/-]/.test(candidate))
+          .sort((a, b) => b.length - a.length)[0]?.trim() || "";
+      }
+
+      function tokenizeSearch(text) {
+        const stopWords = new Set(["the", "a", "an", "and", "or", "to", "of", "for", "in", "on", "with", "from", "that", "how", "what", "find", "paper", "papers", "about", "agents"]);
+        return Array.from(new Set(text.toLowerCase().match(/[a-z0-9]+/g) || []))
+          .map((term) => term.length > 4 && term.endsWith("s") ? term.slice(0, -1) : term)
+          .filter((term) => term.length > 1 && !stopWords.has(term));
+      }
+
+      function searchLocalPapers(query, papers = state.papers) {
+        const terms = tokenizeSearch(query);
+        if (!terms.length) return [];
+        return papers.map((paper) => {
+          const haystack = [
+            paper["Papers Title"], paper["Paper Description"], paper["Why it matters"],
+            paper["What changed after this"], paper.history
+          ].join(" ").toLowerCase();
+          const score = terms.reduce((sum, term) => {
+            const variants = term.startsWith("fail") ? ["fail", "failure", "failed"] :
+              term.startsWith("learn") ? ["learn", "learning", "learned"] : [term];
+            return sum + (variants.some((variant) => haystack.includes(variant)) ? 1 : 0);
+          }, 0);
+          return { paper, score, matchedTerms: terms.filter((term) => haystack.includes(term)) };
+        }).filter((hit) => hit.score > 0)
+          .sort((a, b) => b.score - a.score || a.paper.order - b.paper.order)
+          .slice(0, 3);
+      }
+
+      function classifyTask(text) {
+        const expression = extractMath(text);
+        if (expression) return { intent: "calculate", expression };
+        if (/\b(remember|recall|last run|previous task)\b/i.test(text)) {
+          return { intent: "memory-search", query: text };
+        }
+        if (/^\s*(plan|break down|create a checklist|outline)\b/i.test(text)) {
+          return { intent: "task-breakdown", goal: text.trim() };
+        }
+        if (/\b(papers?|research|agents?|toolformer|react|reflexion|memory)\b/i.test(text)) {
+          return { intent: "local-paper-search", query: text };
+        }
+        return { intent: "task-breakdown", goal: text.trim() };
+      }
+
+      function makePlanCandidates(intent, breadth) {
+        const plans = [
+          { tool: "calculator", intent: "calculate", name: "Compute with the safe arithmetic parser" },
+          { tool: "paper-search", intent: "local-paper-search", name: "Search the local research CSV" },
+          { tool: "task-planner", intent: "task-breakdown", name: "Create a text-only task breakdown" },
+          { tool: "memory-search", intent: "memory-search", name: "Check in-page session notes" }
+        ].map((plan) => ({ ...plan, score: plan.intent === intent ? 3 : 1 }));
+        return plans.sort((a, b) => b.score - a.score).slice(0, breadth);
+      }
+
+      function createTaskBreakdown(goal) {
+        const cleanGoal = goal.trim().replace(/[.!?]+$/, "");
+        if (!cleanGoal) throw new Error("A task description is required.");
+        return [
+          `Define the deliverable for: ${cleanGoal}`,
+          "Gather the required local information and identify any missing inputs.",
+          "Complete the smallest verifiable action, then review the result against the goal."
+        ];
+      }
+
+      function selectTool(run) {
+        const preference = $("tool-mode").value;
+        if (preference !== "auto") return preference;
+        if (!state.activeMethods.gorilla) {
+          const fallback = run.planCandidates.find((plan) => plan.tool === "task-planner");
+          if (fallback) {
+            run.selectedPlan = fallback;
+            return fallback.tool;
+          }
+        }
+        return run.planCandidates[0]?.tool || "task-planner";
+      }
+
+      function executeTool(tool, run) {
+        if (!$("tools-enabled").checked) throw new Error("Local tool use is disabled; no tool action was executed.");
+        if (!state.activeMethods.toolformer) throw new Error("Toolformer toy toggle is off; tool selection is disabled.");
+        if (tool === "calculator") {
+          if (!state.activeMethods.pal) throw new Error("PAL toy toggle is off; the calculator tool is unavailable.");
+          const result = parseMath(run.observation.expression);
+          return { ok: true, summary: `${run.observation.expression} = ${result}`, value: result, kind: "number" };
+        }
+        if (tool === "paper-search") {
+          const hits = searchLocalPapers(run.observation.query);
+          if (!hits.length) return { ok: false, summary: "No matching paper evidence was found in the local CSV.", hits: [] };
+          return {
+            ok: true,
+            summary: hits.map((hit) => `${hit.paper["Papers Title"]} (${hit.paper.year})`).join("; "),
+            hits,
+            kind: "papers"
+          };
+        }
+        if (tool === "task-planner") {
+          const steps = createTaskBreakdown(run.observation.goal || run.goal);
+          return { ok: true, summary: steps.join("\n"), steps, kind: "plan" };
+        }
+        if (tool === "memory-search") {
+          if (!$("memory-enabled").checked) throw new Error("Session memory is disabled; no memory lookup was performed.");
+          const terms = tokenizeSearch(run.goal);
+          const notes = state.memory.filter((entry) => terms.some((term) =>
+            `${entry.goal} ${entry.lesson}`.toLowerCase().includes(term)));
+          return notes.length
+            ? { ok: true, summary: notes.map((entry) => `${entry.goal}: ${entry.lesson}`).join("; "), notes, kind: "memory" }
+            : { ok: false, summary: "No matching session memory is available.", notes: [], kind: "memory" };
+        }
+        throw new RangeError(`Tool "${tool}" is not in the local allowlist.`);
+      }
+
+      function beginRun(task) {
+        const goal = task.trim();
+        if (!goal) throw new Error("Enter a task before starting the agent.");
+        state.run = {
+          goal,
+          observation: null,
+          planCandidates: [],
+          selectedPlan: null,
+          selectedTool: "",
+          toolResult: null,
+          error: "",
+          reflection: "",
+          evaluation: null,
+          completedStages: [],
+          stageIndex: 0
+        };
+        $("live-trace-steps").replaceChildren();
+        $("agent-final-answer").textContent = "The result will appear here after the evaluation step.";
+        $("selected-tool-result").textContent = "No tool has run.";
+        $("agent-score-readout").textContent = "--";
+        renderAgent();
+      }
+
+      function runStage(stageId) {
+        const run = state.run;
+        if (!run) throw new Error("Start a task before stepping the agent.");
+        if (run.stageIndex >= STAGES.length) return;
+        const stage = STAGES[run.stageIndex];
+        if (stage.id !== stageId) throw new Error(`Agent stage order violation: expected ${stage.id}, got ${stageId}.`);
+        if (stageId === "observe") {
+          run.observation = classifyTask(run.goal);
+        } else if (stageId === "plan") {
+          const breadth = state.activeMethods.tree ? Number($("plan-breadth").value) : 1;
+          run.planCandidates = makePlanCandidates(run.observation.intent, breadth);
+          run.selectedPlan = run.planCandidates[0] || null;
+        } else if (stageId === "select") {
+          run.selectedTool = selectTool(run);
+          const allowed = ["calculator", "paper-search", "task-planner", "memory-search"];
+          if (!allowed.includes(run.selectedTool)) run.error = `Tool "${run.selectedTool}" is not in the local allowlist.`;
+          if (run.observation.intent === "local-paper-search" && !state.papers.length) {
+            run.error = "The research CSV is not loaded, so local paper search is unavailable.";
+          }
+        } else if (stageId === "act") {
+          if (!run.error) {
+            try {
+              run.toolResult = executeTool(run.selectedTool, run);
+              if (!run.toolResult.ok) run.error = run.toolResult.summary;
+            } catch (error) {
+              run.error = error.message;
+              run.toolResult = { ok: false, summary: error.message, kind: "error" };
+            }
+          }
+        } else if (stageId === "reflect") {
+          run.reflection = state.activeMethods.react && run.toolResult
+            ? `Observed tool result: ${run.toolResult.summary}`
+            : run.error || "No action result was available to observe.";
+          if (!run.toolResult?.ok && $("memory-enabled").checked && state.activeMethods.reflexion) {
+            state.memory.unshift({ goal: run.goal, lesson: run.error || run.reflection, kind: "lesson" });
+            state.memory = state.memory.slice(0, 8);
+          }
+          if (run.toolResult?.ok && $("memory-enabled").checked && state.activeMethods.generative) {
+            state.memory.unshift({ goal: run.goal, lesson: `Session reflection: ${run.toolResult.summary}`, kind: "memory" });
+            state.memory = state.memory.slice(0, 8);
+          }
+          if (run.toolResult?.ok && $("memory-enabled").checked && state.activeMethods.voyager) {
+            state.memory.unshift({ goal: run.goal, lesson: `Reusable local result: ${run.toolResult.summary}`, kind: "skill" });
+            state.memory = state.memory.slice(0, 8);
+          }
+        } else if (stageId === "evaluate") {
+          const success = Boolean(run.toolResult?.ok && !run.error);
+          const scored = state.activeMethods.agentbench;
+          const score = scored
+            ? (success ? 60 : 0) + (run.toolResult?.summary ? 20 : 0) +
+              (state.activeMethods.react && run.toolResult ? 10 : 0) + 10
+            : null;
+          run.evaluation = { success, score, scored };
+        }
+        run.completedStages.push(stage.id);
+        run.stageIndex += 1;
+        state.selectedStageId = stage.id;
+        renderAgent();
+        renderTrace();
+        selectStage(stage.id);
+      }
+
+      function runFullLoop() {
+        if (!state.run) beginRun($("task-input").value);
+        while (state.run.stageIndex < STAGES.length) runStage(STAGES[state.run.stageIndex].id);
       }
 
       function make(tag, className, text) {
@@ -241,184 +664,446 @@
         return element;
       }
 
-      function setLoadedData(data, sourceName) {
-        state.papers = data.papers;
-        state.sections = data.sections;
-        state.introduction = data.introduction;
-        state.collectionNote = data.collectionNote;
-        byId("collection-intro").textContent = data.introduction;
-        byId("collection-note").textContent = data.collectionNote;
-        byId("stat-papers").textContent = String(data.papers.length);
-        byId("stat-core").textContent = String(data.papers.filter((paper) => paper.history !== "Builder Bonus").length);
-        byId("stat-sections").textContent = String(data.sections.length);
-        const years = data.papers.map((paper) => paper.year);
-        byId("stat-years").textContent = `${Math.min(...years)}-${Math.max(...years)}`;
-        const sectionSelect = byId("section-filter");
-        sectionSelect.replaceChildren(new Option("All sections", ""));
-        data.sections.forEach((section) => sectionSelect.add(new Option(section.name, section.name)));
-        byId("load-status").textContent = `Loaded ${data.papers.length} papers from ${sourceName}.`;
-        byId("load-status").className = "text-xs text-emerald-300";
-        renderPapers();
+      function renderAgent() {
+        const run = state.run;
+        const stage = run && run.stageIndex > 0 ? STAGES[Math.min(run.stageIndex - 1, STAGES.length - 1)] : null;
+        $("agent-status").textContent = !run ? "Ready" : run.stageIndex === STAGES.length
+          ? (run.evaluation?.success ? "Completed" : "Needs attention")
+          : `Running (${run.stageIndex}/${STAGES.length})`;
+        $("agent-stage-readout").textContent = stage ? stage.label : "Waiting";
+        $("agent-tool-readout").textContent = run?.selectedTool || "Not selected";
+        $("loop-progress").textContent = `${run?.completedStages.length || 0} / ${STAGES.length} steps`;
+        $("observed-task").textContent = run ? run.goal : "Enter a task below, then run one step at a time or complete the loop.";
+        $("selected-plan").textContent = run?.selectedPlan?.name || "No plan yet.";
+        $("selected-tool-result").textContent = run?.toolResult?.summary || run?.error || "No tool has run.";
+        $("agent-final-answer").textContent = run?.evaluation
+          ? (run.evaluation.success ? run.toolResult.summary : `The task did not complete: ${run.error || "No successful tool result."}`)
+          : "The result will appear here after the evaluation step.";
+        $("agent-score-readout").textContent = run?.evaluation?.score === null || run?.evaluation?.score === undefined
+          ? (run?.evaluation ? "Not scored" : "--")
+          : `${run.evaluation.score} / 100*`;
+        $("inspector-tensor-shape").textContent = run
+          ? `state: ${run.stageIndex}/${STAGES.length} · memory: ${state.memory.length}`
+          : "Waiting for first run";
+        $("plan-candidates").replaceChildren();
+        if (!run?.planCandidates.length) {
+          $("plan-candidates").textContent = "No plan generated.";
+        } else {
+          run.planCandidates.forEach((candidate, index) => {
+            const item = make("div", candidate === run.selectedPlan ? "rounded border border-emerald-500/40 bg-emerald-950/20 px-2 py-1 text-emerald-200" : "rounded bg-slate-900 px-2 py-1");
+            item.textContent = `${index === 0 ? "Selected" : "Candidate"} · ${candidate.name} · heuristic ${candidate.score}`;
+            $("plan-candidates").append(item);
+          });
+        }
+        $("memory-list").replaceChildren();
+        if (!state.memory.length) {
+          $("memory-list").textContent = "No memory notes recorded.";
+        } else {
+          state.memory.forEach((entry) => {
+            const item = make("div", "rounded bg-slate-900 px-2 py-1");
+            item.textContent = `${entry.kind}: ${entry.goal} — ${entry.lesson}`;
+            $("memory-list").append(item);
+          });
+        }
+        $("agent-stage-pills").replaceChildren();
+        STAGES.forEach((item, index) => {
+          const li = make("li");
+          const button = make("button", "w-full rounded-lg border px-2 py-2 text-left transition");
+          const done = run && run.completedStages.includes(item.id);
+          const active = run && run.stageIndex === index;
+          button.className += done ? " border-emerald-500/40 bg-emerald-950/30" : active ? " border-cyan-500 bg-cyan-950/40" : " border-slate-800 bg-slate-900";
+          button.append(make("span", "block font-mono text-[9px] uppercase text-slate-500", `STEP ${index + 1}${done ? " · DONE" : active ? " · NEXT" : ""}`));
+          button.append(make("span", "mt-1 block text-xs font-semibold text-slate-200", item.label));
+          button.type = "button";
+          button.addEventListener("click", () => selectStage(item.id));
+          li.append(button);
+          $("agent-stage-pills").append(li);
+        });
+        $("stage-pills").replaceChildren();
+        STAGES.forEach((item, index) => {
+          const button = make("button", "rounded bg-slate-800 px-2 py-1 text-[10px] text-slate-300 hover:text-white", `${index + 1}. ${item.label}`);
+          button.type = "button";
+          button.addEventListener("click", () => selectStage(item.id));
+          $("stage-pills").append(button);
+        });
+        $("agent-telemetry").textContent = run ? JSON.stringify({
+          goal: run.goal,
+          observation: run.observation,
+          planCandidates: run.planCandidates,
+          selectedTool: run.selectedTool,
+          toolResult: run.toolResult,
+          reflection: run.reflection,
+          evaluation: run.evaluation,
+          memoryEntries: state.memory.length
+        }, null, 2) : "No run data yet.";
+        $("btn-step-agent").disabled = Boolean(run && run.stageIndex >= STAGES.length);
+        $("btn-step-agent").classList.toggle("opacity-40", Boolean(run && run.stageIndex >= STAGES.length));
+      }
+
+      function selectStage(stageId) {
+        const stage = STAGES.find((item) => item.id === stageId);
+        if (!stage) throw new Error(`Unknown agent stage "${stageId}".`);
+        state.selectedStageId = stageId;
+        $("inspector-badge").textContent = `AGENT STAGE ${String(STAGES.indexOf(stage) + 1).padStart(2, "0")}`;
+        $("inspector-title").textContent = stage.title;
+        $("inspector-subtitle").textContent = stage.subtitle;
+        $("inspector-formula").textContent = stage.formula;
+        $("inspector-formula-desc").textContent = "This is the teaching simulator's explicit rule. It is not a learned algorithm or a complete implementation of the cited paper.";
+        $("inspector-filename").textContent = stage.file;
+        $("inspector-code").textContent = stage.code;
+        $("stage-readout").textContent = `${stage.label} stage · ${stage.subtitle}`;
+        const citations = $("inspector-citations");
+        citations.replaceChildren();
+        const references = state.papers.filter((paper) => stage.papers.includes(paper.arxivId));
+        if (!references.length) {
+          citations.append(make("p", "text-slate-500", "The matching paper records have not loaded."));
+        }
+        references.forEach((paper) => {
+          const card = make("div", "p-2 rounded bg-slate-900 border border-slate-800");
+          card.append(make("div", "font-semibold text-white", paper["Papers Title"]));
+          card.append(make("div", "text-[10px] text-slate-400 mt-0.5", `${paper.Author} (${paper.year}) · ${paper.implementation.level}`));
+          card.append(make("p", "mt-1 text-[10px] text-slate-300", paper.implementation.note));
+          const link = make("a", "mt-1 inline-block text-[10px] text-cyan-400 hover:underline", "Paper source");
+          link.href = paper.sourceUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          card.append(link);
+          citations.append(card);
+        });
+        document.querySelectorAll(".paper-card").forEach((card) => {
+          card.classList.toggle("border-cyan-500", stage.papers.includes(card.dataset.arxivId));
+        });
+      }
+
+      function renderTrace() {
+        const trace = $("live-trace-steps");
+        trace.replaceChildren();
+        if (!state.run) {
+          trace.append(make("p", "text-[11px] text-slate-500", "Run a task to create an execution trace."));
+          return;
+        }
+        state.run.completedStages.forEach((stageId, index) => {
+          const stage = STAGES.find((item) => item.id === stageId);
+          const button = make("button", "w-full text-left p-2.5 rounded bg-slate-900/90 border border-slate-800 hover:border-cyan-500/60 transition");
+          button.type = "button";
+          button.addEventListener("click", () => selectStage(stage.id));
+          button.append(make("span", "text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/40", `STEP ${index + 1}`));
+          button.append(make("span", "ml-2 text-xs font-bold text-white", stage.label));
+          let detail = "";
+          if (stage.id === "observe") detail = `Intent: ${state.run.observation.intent}`;
+          if (stage.id === "plan") detail = `Chosen plan: ${state.run.selectedPlan?.name || "none"}`;
+          if (stage.id === "select") detail = `Selected local tool: ${state.run.selectedTool || "none"}`;
+          if (stage.id === "act") detail = state.run.toolResult?.summary || state.run.error || "No tool result";
+          if (stage.id === "reflect") detail = state.run.reflection || "No reflection";
+          if (stage.id === "evaluate") detail = state.run.evaluation?.success
+            ? `Completed · illustrative score ${state.run.evaluation.score ?? "not scored"}`
+            : `Not completed · ${state.run.error || "tool returned no result"}`;
+          button.append(make("div", "mt-1 font-mono text-[10px] leading-5 text-emerald-200 break-words", detail));
+          trace.append(button);
+        });
+      }
+
+      function renderHistory() {
+        $("research-history-intro").textContent = state.intro;
+        $("research-collection-note").textContent = state.collectionNote;
+        const roadmap = $("research-era-roadmap");
+        roadmap.replaceChildren();
+        state.sections.forEach((section) => {
+          const item = make("div", "rounded border border-slate-800 bg-slate-900 p-2");
+          item.append(make("div", "text-[11px] font-bold text-indigo-200", `${section.name} · ${section.papers.length} papers`));
+          item.append(make("p", "mt-1 text-[10px] leading-4 text-slate-400", section.description));
+          roadmap.append(item);
+        });
+      }
+
+      function implementationSummary() {
+        const counts = state.papers.reduce((result, paper) => {
+          result[paper.implementation.level] = (result[paper.implementation.level] || 0) + 1;
+          return result;
+        }, {});
+        const related = (counts.partial || 0) + (counts.analogy || 0);
+        return `CSV mapping: ${state.papers.length}/${state.papers.length} papers. Related toy behavior: ${related}/${state.papers.length} (${counts.partial || 0} partial, ${counts.analogy || 0} analogy); reference-only: ${counts["reference-only"] || 0}. Complete method demos: 0. Full experiment reproductions: 0.`;
+      }
+
+      function renderDiagnostics() {
+        const disabled = Object.keys(state.activeMethods).filter((key) => !state.activeMethods[key]);
+        const box = $("ablation-diagnostics-box");
+        box.replaceChildren();
+        if (!disabled.length) {
+          box.className = "mb-3 p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/40 text-xs";
+          box.append(make("div", "font-bold text-emerald-300", "All mapped toy methods are enabled."));
+        } else {
+          box.className = "mb-3 p-3 rounded-lg bg-amber-950/30 border border-amber-500/40 text-xs";
+          box.append(make("div", "font-bold text-amber-300", `${disabled.length} toy method(s) disabled: ${disabled.join(", ")}`));
+        }
+        box.append(make("div", "text-slate-300 mt-1", "Run the same task again to observe the changed local behavior; this is not a paper ablation experiment."));
+        const reset = make("button", "mt-2 rounded bg-slate-800 px-2 py-1 text-[10px] text-cyan-200 hover:bg-slate-700", "Reset mapped toggles");
+        reset.type = "button";
+        reset.addEventListener("click", () => {
+          Object.keys(state.activeMethods).forEach((key) => { state.activeMethods[key] = true; });
+          renderPaperCards();
+          renderDiagnostics();
+          showToast("Mapped toy toggles reset.");
+        });
+        box.append(reset);
       }
 
       function makePaperCard(paper) {
-        const article = make("article", "rounded-xl border border-slate-800 bg-slate-950/70 p-4");
-        const top = make("div", "flex flex-wrap items-start justify-between gap-2");
-        const headingWrap = make("div", "min-w-0");
-        const title = make("h4", "text-sm font-bold leading-5 text-white", paper["Papers Title"]);
-        headingWrap.append(title);
-        const author = make("p", "mt-1 text-[11px] text-slate-400", `${paper.Author} · ${paper.year}`);
-        headingWrap.append(author);
-        top.append(headingWrap);
-        const badges = make("div", "flex flex-wrap gap-1.5");
-        badges.append(make("span", "rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[10px] text-cyan-200", `#${paper.order} · ${paper.Level}`));
-        badges.append(make("span", "rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-1 text-[10px] text-indigo-200", paper.Required));
+        const card = make("article", "paper-card p-3.5 rounded-lg bg-slate-950 border border-slate-800 transition");
+        card.dataset.arxivId = paper.arxivId;
+        card.dataset.level = paper.implementation.level;
+        const top = make("div", "flex flex-wrap items-center justify-between gap-2 mb-1.5");
+        const badges = make("div", "flex flex-wrap items-center gap-2");
+        badges.append(make("span", "text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-400 border border-slate-700", paper.history));
+        badges.append(make("span", `text-[10px] font-mono px-2 py-0.5 rounded ${paper.implementation.level === "partial" ? "bg-amber-950 text-amber-200 border border-amber-500/40" : paper.implementation.level === "analogy" ? "bg-indigo-950 text-indigo-200 border border-indigo-500/40" : "bg-slate-800 text-slate-300 border border-slate-600"}`, paper.implementation.level.toUpperCase()));
         top.append(badges);
-        article.append(top);
-        article.append(make("p", "mt-3 text-xs leading-5 text-slate-300", paper["Paper Description"]));
-        const details = make("details", "mt-3 border-t border-slate-800 pt-2");
-        const summary = make("summary", "text-[11px] font-semibold text-cyan-300", "Why it matters and what followed");
-        details.append(summary);
-        const detailList = make("dl", "mt-2 grid gap-2");
+        const links = make("div", "flex items-center gap-2");
+        const source = make("a", "text-[10px] font-mono text-cyan-300 underline", "Paper ↗");
+        source.href = paper.sourceUrl;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        links.append(source);
+        if (paper.implementation.key) {
+          const enabled = state.activeMethods[paper.implementation.key] !== false;
+          const toggle = make("button", `rounded px-2.5 py-1 text-[10px] font-bold ${enabled ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/40" : "bg-rose-600 text-white border border-rose-400"}`, enabled ? "Toy effect ON" : "Toy effect OFF");
+          toggle.type = "button";
+          toggle.dataset.toggleMethod = paper.implementation.key;
+          toggle.setAttribute("aria-pressed", String(enabled));
+          toggle.title = paper.implementation.note;
+          toggle.addEventListener("click", () => {
+            state.activeMethods[paper.implementation.key] = !enabled;
+            renderPaperCards();
+            renderDiagnostics();
+          });
+          links.append(toggle);
+        } else {
+          links.append(make("span", "text-[10px] font-mono text-slate-500", "Reference only"));
+        }
+        top.append(links);
+        card.append(top);
+        card.append(make("h3", "text-sm font-bold text-white leading-snug", paper["Papers Title"]));
+        card.append(make("p", "mt-1 text-[10px] text-slate-400", `${paper.Author} (${paper.year}) · ${paper.Level} · ${paper.Required}`));
+        card.append(make("p", "mt-2 text-[11px] leading-5 text-slate-300", paper["Paper Description"]));
+        card.append(make("p", "mt-2 text-[10px] leading-4 text-amber-200/90", `Toy implementation: ${paper.implementation.note}`));
+        const details = make("details", "mt-2 border-t border-slate-800 pt-2");
+        details.append(make("summary", "text-[10px] font-semibold text-indigo-300", "Why it matters · What changed · Who should read"));
         [
           ["Why it matters", paper["Why it matters"]],
           ["What changed after this", paper["What changed after this"]],
           ["Who should read", paper["Who should read"]]
         ].forEach(([label, value]) => {
-          const entry = make("div");
-          entry.append(make("dt", "text-[10px] font-bold uppercase tracking-wide text-slate-500", label));
-          entry.append(make("dd", "mt-0.5 text-[11px] leading-5 text-slate-300", value));
-          detailList.append(entry);
+          const row = make("p", "mt-2 text-[10px] leading-4 text-slate-400");
+          const strong = make("strong", "text-slate-300", `${label}: `);
+          row.append(strong, document.createTextNode(value));
+          details.append(row);
         });
-        details.append(detailList);
-        if (paper.sourceUrl) {
-          const link = make("a", "mt-3 inline-block text-[11px] text-cyan-300 underline underline-offset-2 hover:text-cyan-200", "Open paper source");
-          link.href = paper.sourceUrl;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          details.append(link);
-        } else {
-          details.append(make("p", "mt-3 text-[10px] text-amber-300", `Source reference: ${paper.Url || "not provided"}`));
+        card.append(details);
+        card.addEventListener("click", (event) => {
+          if (event.target.closest("button, a, summary")) return;
+          const stage = STAGES.find((item) => item.papers.includes(paper.arxivId));
+          if (stage) selectStage(stage.id);
+        });
+        return card;
+      }
+
+      function renderPaperCards() {
+        const grid = $("paper-cards-grid");
+        grid.replaceChildren();
+        $("paper-coverage-summary").textContent = implementationSummary();
+        const papers = state.selectedPath === "core"
+          ? state.papers.filter((paper) => paper.history !== "Builder Bonus")
+          : state.selectedPath === "bonus"
+            ? state.papers.filter((paper) => paper.history === "Builder Bonus")
+            : state.papers;
+        papers.forEach((paper) => grid.append(makePaperCard(paper)));
+        document.querySelectorAll(".path-tab-btn").forEach((button) => {
+          const selected = button.dataset.path === state.selectedPath;
+          button.className = `path-tab-btn px-2.5 py-1 rounded text-[11px] font-semibold ${selected ? "bg-cyan-600 text-white" : "text-slate-300 hover:text-white"}`;
+          button.setAttribute("aria-pressed", String(selected));
+        });
+      }
+
+      function renderStageView() {
+        const flow = state.viewMode === "flow";
+        $("agent-flow-view").classList.toggle("hidden", !flow);
+        $("agent-telemetry-view").classList.toggle("hidden", flow);
+        $("btn-view-flow").className = `px-2.5 py-1 rounded text-[11px] font-semibold ${flow ? "bg-cyan-600 text-white" : "text-slate-300"}`;
+        $("btn-view-telemetry").className = `px-2.5 py-1 rounded text-[11px] font-semibold ${!flow ? "bg-cyan-600 text-white" : "text-slate-300"}`;
+      }
+
+      function showToast(message) {
+        const toast = $("toast-box");
+        toast.textContent = message;
+        toast.classList.remove("opacity-0");
+        toast.classList.add("opacity-100");
+        window.setTimeout(() => {
+          toast.classList.remove("opacity-100");
+          toast.classList.add("opacity-0");
+        }, 1700);
+      }
+
+      async function copyInspectorCode() {
+        const text = $("inspector-code").textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Annotated stage code copied.");
+        } catch (error) {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.append(area);
+          area.select();
+          const copied = document.execCommand("copy");
+          area.remove();
+          if (!copied) throw error;
+          showToast("Annotated stage code copied.");
         }
-        article.append(details);
-        return article;
       }
 
-      function renderPapers() {
-        const query = byId("search-input").value.trim().toLowerCase();
-        const sectionFilter = byId("section-filter").value;
-        const priority = byId("priority-filter").value;
-        const filtered = state.papers.filter((paper) => {
-          const searchable = [
-            paper["Papers Title"], paper.Author, paper["Paper Description"], paper["Why it matters"],
-            paper["What changed after this"], paper["Who should read"], paper.history, paper.Level, paper.Required
-          ].join(" ").toLowerCase();
-          return (!query || searchable.includes(query)) &&
-            (!sectionFilter || paper.history === sectionFilter) &&
-            (!priority || paper.Required === priority);
-        });
-        const groups = byId("paper-groups");
-        groups.replaceChildren();
-        state.sections.forEach((section) => {
-          const sectionPapers = filtered.filter((paper) => paper.history === section.name);
-          if (!sectionPapers.length) return;
-          const wrapper = make("section", "overflow-hidden rounded-xl border border-slate-800");
-          const header = make("div", "flex flex-wrap items-start justify-between gap-2 bg-slate-950/80 p-3");
-          const intro = make("div");
-          intro.append(make("h3", "text-sm font-bold text-indigo-200", section.name));
-          intro.append(make("p", "mt-1 max-w-3xl text-[11px] leading-5 text-slate-400", section.description));
-          header.append(intro);
-          header.append(make("span", "whitespace-nowrap rounded-full bg-slate-800 px-2 py-1 font-mono text-[10px] text-slate-300", `${sectionPapers.length} paper${sectionPapers.length === 1 ? "" : "s"}`));
-          wrapper.append(header);
-          const list = make("div", "space-y-2 p-2");
-          sectionPapers.forEach((paper) => list.append(makePaperCard(paper)));
-          wrapper.append(list);
-          groups.append(wrapper);
-        });
-        byId("result-count").textContent = `${filtered.length} of ${state.papers.length} papers`;
-        byId("empty-state").classList.toggle("hidden", filtered.length !== 0 || state.papers.length === 0);
+      function setCsvLoaded(data, name) {
+        state.papers = data.papers;
+        state.sections = data.sections;
+        state.intro = data.intro;
+        state.collectionNote = data.collectionNote;
+        renderHistory();
+        renderPaperCards();
+        renderDiagnostics();
+        $("method-status").textContent = `Loaded ${state.papers.length} CSV papers across ${state.sections.length} sections.`;
+        $("method-status").className = "text-emerald-300 font-mono";
+        $("agent-status").textContent = "Ready";
+        $("agent-telemetry").textContent = `Research data ready: ${name} · ${state.papers.length} paper records`;
+        selectStage(state.selectedStageId);
       }
 
-      function runValidationTests() {
+      function runTests() {
         const results = [];
         const check = (category, name, test) => {
           try {
-            if (!test()) throw new Error("check returned false");
-            results.push({ category, name, passed: true });
+            if (!test()) throw new Error("Assertion returned false.");
+            results.push({ category, name, ok: true });
           } catch (error) {
-            results.push({ category, name, passed: false, error: error.message });
+            results.push({ category, name, ok: false, error: error.message });
           }
         };
-        check("Unit", "CSV parser handles quoted commas and escaped quotes", () => {
-          const parsed = parseCsv('title,description\r\n"Example, paper","Says ""hello"""');
-          return parsed[1][0] === "Example, paper" && parsed[1][1] === 'Says "hello"';
+        check("Unit", "Safe calculator respects precedence and parentheses", () =>
+          parseMath("(18 + 6) / 3 * 2") === 16);
+        check("Unit", "Calculator rejects code, trailing input, and division by zero", () => {
+          let codeRejected = false;
+          let zeroRejected = false;
+          try { parseMath("alert(1)"); } catch (error) { codeRejected = true; }
+          try { parseMath("2 / 0"); } catch (error) { zeroRejected = true; }
+          return codeRejected && zeroRejected;
         });
-        check("Unit", "Source CSV matches schema and contains 17 papers in five sections", () =>
+        check("Unit", "CSV schema maps 17 papers, five sections, and HTTPS references", () =>
           state.papers.length === 17 && state.sections.length === 5 &&
-          EXPECTED_HEADERS.length === 13 && state.papers.every((paper) => paper["Papers Title"] && paper.Author && paper.year));
-        check("Unit", "All paper source references resolve to HTTPS URLs", () =>
           state.papers.every((paper) => paper.sourceUrl.startsWith("https://")));
-        check("Unit", "Core and bonus sequence counts are 12 and 5", () =>
-          state.papers.filter((paper) => paper.history !== "Builder Bonus").length === 12 &&
-          state.papers.filter((paper) => paper.history === "Builder Bonus").length === 5);
+        check("Unit", "Nine paper records are explicitly mapped to toy effects", () =>
+          state.papers.filter((paper) => paper.implementation.key).length === 9);
+        check("Unit", "Local paper search finds Reflexion for failure-related queries", () =>
+          searchLocalPapers("agents learn from failure").some((hit) => hit.paper.arxivId === "2303.11366"));
+
         const saved = {
-          query: byId("search-input").value,
-          section: byId("section-filter").value,
-          priority: byId("priority-filter").value
+          run: state.run,
+          memory: state.memory.slice(),
+          methods: { ...state.activeMethods },
+          path: state.selectedPath,
+          stage: state.selectedStageId,
+          viewMode: state.viewMode,
+          task: $("task-input").value,
+          toolMode: $("tool-mode").value,
+          breadth: $("plan-breadth").value,
+          tools: $("tools-enabled").checked,
+          memoryEnabled: $("memory-enabled").checked
         };
-        byId("search-input").value = "ReAct";
-        byId("section-filter").value = "";
-        byId("priority-filter").value = "";
-        renderPapers();
-        check("Widget", "Search narrows the paper list to matching titles", () =>
-          byId("result-count").textContent.startsWith("1 of ") &&
-          byId("paper-groups").textContent.includes("ReAct: Synergizing"));
-        byId("search-input").value = "";
-        byId("section-filter").value = state.sections[0] ? state.sections[0].name : "";
-        renderPapers();
-        check("Widget", "Section filter hides papers from other sections", () =>
-          byId("paper-groups").textContent.includes("WebGPT:") &&
-          !byId("paper-groups").textContent.includes("Gorilla:"));
-        byId("section-filter").value = "";
-        byId("priority-filter").value = "Must read";
-        renderPapers();
-        check("Widget", "Reading-priority filter only displays matching papers", () =>
-          Array.from(byId("paper-groups").querySelectorAll("article")).every((card) =>
-            card.textContent.includes("Must read")));
-        byId("search-input").value = saved.query;
-        byId("section-filter").value = saved.section;
-        byId("priority-filter").value = saved.priority;
-        renderPapers();
-        check("Integration", "CSV records render into ordered history sections", () =>
-          byId("paper-groups").querySelectorAll(":scope > section").length === state.sections.length &&
-          byId("paper-groups").textContent.includes("MetaGPT:"));
-        check("Integration", "Rendered paper links are secure and match parsed source data", () => {
-          const links = Array.from(byId("paper-groups").querySelectorAll('a[target="_blank"]'));
-          return links.length === state.papers.length &&
-            links.every((link) => link.rel === "noopener noreferrer" && link.href.startsWith("https://arxiv.org/abs/"));
+        $("btn-view-telemetry").click();
+        selectStage("act");
+        check("Widget", "Stage selector opens the matching inspector module", () =>
+          $("inspector-title").textContent.startsWith("Act:") &&
+          $("inspector-filename").textContent === "agent/tools.js");
+        state.selectedPath = "bonus";
+        renderPaperCards();
+        check("Widget", "Builder Bonus filter renders only its five papers", () =>
+          $("paper-cards-grid").querySelectorAll(".paper-card").length === 5 &&
+          $("paper-cards-grid").textContent.includes("PAL: Program-aided"));
+        state.selectedPath = "all";
+        renderPaperCards();
+        const initialReact = state.activeMethods.react;
+        state.activeMethods.react = !initialReact;
+        renderPaperCards();
+        check("Widget", "Paper method toggle changes its pressed state", () =>
+          $("paper-cards-grid").querySelector('[data-toggle-method="react"]')?.getAttribute("aria-pressed") === String(!initialReact));
+        state.activeMethods.react = initialReact;
+        check("Widget", "Step control advances exactly one stage", () => {
+          $("task-input").value = "Calculate 2 + 2";
+          beginRun($("task-input").value);
+          runStage("observe");
+          return state.run.stageIndex === 1 &&
+            state.run.completedStages.join(",") === "observe" &&
+            $("agent-status").textContent === "Running (1/6)";
         });
 
-        const passed = results.filter((result) => result.passed).length;
-        const categories = ["Unit", "Widget", "Integration"].map((category) => {
-          const group = results.filter((result) => result.category === category);
-          return `${category} ${group.filter((result) => result.passed).length}/${group.length}`;
+        check("Integration", "Calculator task runs through all six ordered agent stages", () => {
+          $("task-input").value = "Calculate (18 + 6) / 3";
+          $("tool-mode").value = "auto";
+          $("tools-enabled").checked = true;
+          state.activeMethods.toolformer = true;
+          state.activeMethods.pal = true;
+          state.activeMethods.react = true;
+          state.activeMethods.gorilla = true;
+          state.activeMethods.agentbench = true;
+          beginRun($("task-input").value);
+          runFullLoop();
+          return state.run.completedStages.join(",") === "observe,plan,select,act,reflect,evaluate" &&
+            state.run.toolResult.value === 8 && state.run.evaluation.success;
         });
-        byId("test-summary").textContent = `${passed}/${results.length} passed (${categories.join(" · ")})`;
-        byId("test-results").replaceChildren();
+        check("Integration", "Disabling local tools produces an explicit blocked result", () => {
+          $("task-input").value = "Calculate 2 + 2";
+          $("tools-enabled").checked = false;
+          beginRun($("task-input").value);
+          runFullLoop();
+          return !state.run.evaluation.success && state.run.error.includes("disabled");
+        });
+
+        state.run = saved.run;
+        state.memory = saved.memory;
+        state.activeMethods = saved.methods;
+        state.selectedPath = saved.path;
+        state.selectedStageId = saved.stage;
+        state.viewMode = saved.viewMode;
+        $("task-input").value = saved.task;
+        $("tool-mode").value = saved.toolMode;
+        $("plan-breadth").value = saved.breadth;
+        $("tools-enabled").checked = saved.tools;
+        $("memory-enabled").checked = saved.memoryEnabled;
+        $("plan-breadth-value").textContent = saved.breadth;
+        renderPaperCards();
+        renderDiagnostics();
+        renderAgent();
+        renderTrace();
+        renderStageView();
+        selectStage(saved.stage);
+
+        const passed = results.filter((result) => result.ok).length;
+        const groups = ["Unit", "Widget", "Integration"].map((category) => {
+          const cases = results.filter((result) => result.category === category);
+          return `${category} ${cases.filter((result) => result.ok).length}/${cases.length}`;
+        });
+        $("test-suite-summary").textContent = `${passed}/${results.length} passed (${groups.join(" · ")})`;
+        $("test-suite-results").replaceChildren();
         results.forEach((result) => {
-          const item = make("li", result.passed ? "text-emerald-300" : "text-rose-300",
-            `${result.passed ? "PASS" : "FAIL"} [${result.category}] ${result.name}${result.error ? `: ${result.error}` : ""}`);
-          byId("test-results").append(item);
+          $("test-suite-results").append(make("li", result.ok ? "text-emerald-300" : "text-rose-300",
+            `${result.ok ? "PASS" : "FAIL"} [${result.category}] ${result.name}${result.error ? `: ${result.error}` : ""}`));
         });
       }
 
       async function loadCsvFile(file) {
         if (!file) return;
         try {
-          setLoadedData(parseResearchCsv(await file.text()), file.name);
+          setCsvLoaded(parseResearchCsv(await file.text()), file.name);
         } catch (error) {
-          byId("load-status").textContent = `Could not load CSV: ${error.message}`;
-          byId("load-status").className = "text-xs text-rose-300";
+          $("method-status").textContent = `CSV error: ${error.message}`;
+          $("method-status").className = "text-rose-300 font-mono";
         }
       }
 
@@ -426,18 +1111,64 @@
         try {
           const response = await fetch(CSV_URL);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          setLoadedData(parseResearchCsv(await response.text()), "ai_agents_papers.csv");
+          setCsvLoaded(parseResearchCsv(await response.text()), "ai_agents_papers.csv");
         } catch (error) {
-          byId("load-status").textContent = `Could not fetch the CSV (${error.message}). If opened as a local file, use "Load CSV file" to select ai_agents_papers.csv.`;
-          byId("load-status").className = "text-xs text-amber-300";
+          $("method-status").textContent = `Could not fetch CSV (${error.message}); use the paper-pathway page to view the dataset or load it from a local web server.`;
+          $("method-status").className = "text-amber-300 font-mono";
         }
       }
 
-      byId("search-input").addEventListener("input", renderPapers);
-      byId("section-filter").addEventListener("change", renderPapers);
-      byId("priority-filter").addEventListener("change", renderPapers);
-      byId("csv-file").addEventListener("change", (event) => loadCsvFile(event.target.files[0]));
-      byId("run-tests").addEventListener("click", runValidationTests);
+      $("btn-step-agent").addEventListener("click", () => {
+        try {
+          if (!state.run) beginRun($("task-input").value);
+          runStage(STAGES[state.run.stageIndex].id);
+        } catch (error) {
+          showToast(error.message);
+        }
+      });
+      $("btn-run-agent").addEventListener("click", () => {
+        try { runFullLoop(); } catch (error) { showToast(error.message); }
+      });
+      $("btn-reset-agent").addEventListener("click", () => {
+        state.run = null;
+        $("live-trace-steps").replaceChildren();
+        renderAgent();
+        renderTrace();
+        showToast("Current run reset; session memory retained.");
+      });
+      $("btn-clear-memory").addEventListener("click", () => {
+        state.memory = [];
+        renderAgent();
+        showToast("In-page session memory cleared.");
+      });
+      $("btn-view-flow").addEventListener("click", () => { state.viewMode = "flow"; renderStageView(); });
+      $("btn-view-telemetry").addEventListener("click", () => { state.viewMode = "telemetry"; renderStageView(); });
+      $("btn-copy-code").addEventListener("click", copyInspectorCode);
+      $("btn-run-tests").addEventListener("click", runTests);
+      $("plan-breadth").addEventListener("input", (event) => {
+        $("plan-breadth-value").textContent = event.target.value;
+      });
+      $("csv-file")?.addEventListener("change", (event) => loadCsvFile(event.target.files[0]));
+      document.querySelectorAll(".path-tab-btn").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.selectedPath = button.dataset.path;
+          renderPaperCards();
+        });
+      });
+      document.querySelectorAll(".example-btn").forEach((button) => {
+        button.addEventListener("click", () => {
+          $("task-input").value = button.dataset.example;
+          $("tool-mode").value = "auto";
+          state.run = null;
+          renderAgent();
+          renderTrace();
+        });
+      });
+
+      renderAgent();
+      renderTrace();
+      renderStageView();
+      selectStage(state.selectedStageId);
       loadDefaultCsv();
     })();
   </script>
