@@ -1,0 +1,14 @@
+﻿How to read this page,"A beginner, research engineer, and product builder should not read the same subset in the same order. Pick the path that matches the kind of system you want to build.",Absolute beginner,Builder path,Researcher path
+,,"Read only the shortest set that explains the loop, tool use, memory, orchestration, and one high-value application domain.","Read the papers that explain how agents call tools, recover from failure, coordinate roles, and get evaluated in realistic environments.","Read the papers in order to see how browsing, tool use, planning, memory, and multi-agent systems compound into the current field."
+,1,ReAct: Synergizing Reasoning and Acting in Language Models,WebGPT: Browser-assisted question-answering with human feedback,WebGPT: Browser-assisted question-answering with human feedback
+,2,Toolformer: Language Models Can Teach Themselves to Use Tools,ReAct: Synergizing Reasoning and Acting in Language Models,ReAct: Synergizing Reasoning and Acting in Language Models
+,3,Generative Agents: Interactive Simulacra of Human Behavior,Gorilla: Large Language Model Connected with Massive APIs,Toolformer: Language Models Can Teach Themselves to Use Tools
+,4,AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation,Reflexion: Language Agents with Verbal Reinforcement Learning,Gorilla: Large Language Model Connected with Massive APIs
+,5,SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering,AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation,Tree of Thoughts: Deliberate Problem Solving with Large Language Models
+,6,,AgentBench: Evaluating LLMs as Agents,Reflexion: Language Agents with Verbal Reinforcement Learning
+,7,,WebArena: A Realistic Web Environment for Building Autonomous Agents,Generative Agents: Interactive Simulacra of Human Behavior
+,8,,SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering,Voyager: An Open-Ended Embodied Agent with Large Language Models
+,9,,,CAMEL: Communicative Agents for Mind Exploration of Large Scale Language Model Society
+,10,,,AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation
+,11,,,WebArena: A Realistic Web Environment for Building Autonomous Agents
+,12,,,SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering

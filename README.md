@@ -6,6 +6,7 @@
 - Demo: [Open the interactive app](https://engineer-e.github.io/AI-Research/LLM/LLM-Test-4.html)
 - AI agent simulation: [Open the interactive agent demo](AI%20agent/AI-Agent-Research.html)
 - AI agent papers: [Open the CSV-backed paper pathway](AI%20agent/AI-Agent-Paper-Pathway.html)
+- AI agent reading paths: [View the supplied 5/8/12-paper reading orders](AI%20agent/ai_agents_reading_paths.csv)
 
 ## LLM architecture demo
 
@@ -13,7 +14,15 @@ Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a sta
 
 ## AI agent simulation
 
-Open [AI agent/AI-Agent-Research.html](AI%20agent/AI-Agent-Research.html) for the companion interactive simulation. Its local deterministic agent loop observes a task, plans, selects a bounded local tool, acts, reflects, and evaluates the result. It can calculate arithmetic, search the AI-agent CSV, or create a task breakdown; it does not call external tools or use an LLM. The research controls map the CSV's 17 papers to the simulated concepts, while explicitly distinguishing illustrative behavior from paper reproductions. When opened from a local `file://` URL, use **Load CSV file** because browsers restrict fetching sibling files. Open [AI agent/AI-Agent-Paper-Pathway.html](AI%20agent/AI-Agent-Paper-Pathway.html) for the standalone CSV-backed paper pathway.
+Open [AI agent/AI-Agent-Research.html](AI%20agent/AI-Agent-Research.html) for the companion interactive simulation. It keeps the original six-stage local agent loop and adds a separate, runnable experiment for each of the 17 AI-agent papers. Every paper card identifies a problem, shows a bounded method/correction trace, and links to the source; the inspector exposes an annotated method sketch and the local experiment's limits. The three reading-path filters are loaded from [AI agent/ai_agents_reading_paths.csv](AI%20agent/ai_agents_reading_paths.csv), preserving the supplied Beginner (5), Builder (8), and Researcher (12) orders. The simulator is deterministic JavaScript, not an LLM; all actions are local/in-memory and no external tools, shell commands, or live browsing are performed. When opened from a local `file://` URL, load both CSV files using the page controls. Open [AI agent/AI-Agent-Paper-Pathway.html](AI%20agent/AI-Agent-Paper-Pathway.html) for the standalone CSV-backed paper pathway.
+
+### AI-agent paper labs: scope and score
+
+The page provides **17/17 runnable learning labs**: 5 are labeled partial mechanism demos and 12 are labeled educational analogies. The labels describe the limited local experiment, not the research achievement. **Complete paper-method implementations: 0/17; full experimental reproductions: 0/17.** For example, the coding-agent lab repairs only a synthetic in-memory fixture, and the web-agent lab uses a synthetic local state rather than a live site. These results must not be reported as reproducing the papers or their benchmark scores.
+
+The repository's `AI agent` folder contains the CSV research table and reading paths, but no full-text PDFs for these 17 papers. The current lab notes are grounded in the supplied CSV descriptions and linked public paper records; they are not PDF extractions or a claim that every full paper was reviewed. Use each source link for the full methods and experimental details before treating a lab as a faithful implementation.
+
+Latest browser validation of this page: **18/18 checks passed (100%; grade A for the tested software assertions only)** — Unit **9/9**, Widget **5/5**, Integration **4/4**. The checks include registration and execution of all 17 labs, an independently verified Tree-of-Thoughts numeric target, failure/correction outcomes, reading-path parsing and counts, the paper-card/trace interaction, and the original six-stage agent loop. This score measures these software checks only; it is not an agent-capability score, paper-fidelity score, research grade, or code-coverage percentage.
 
 ## Run the validation checks
 
