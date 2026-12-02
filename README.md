@@ -2,7 +2,7 @@
 
 ## LLM architecture demo
 
-Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles.
+Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view combines hand-authored schematic brain regions with a generated neuron graph and a toy leaky-integrate-and-fire (LIF) simulation driven by normalized toy-model hidden values.
 
 ## Run the validation checks
 
@@ -10,7 +10,7 @@ Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a sta
 2. Select **Run validation tests**.
 3. Review the per-test results for unit, widget, and integration checks.
 
-The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover Skip-gram training, local retrieval and evidence rendering, the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
+The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover Skip-gram training, local retrieval and evidence rendering, the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, camera framing, LIF spike/refractory behavior, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
 
 ## Research table mapping
 
@@ -30,4 +30,4 @@ These are different measures: the paper table/path mapping is 17/17, and the in-
 
 Dorkenwald et al., ["Neuronal wiring diagram of an adult brain"](https://doi.org/10.1101/2023.06.27.546656), is an additional reference, not one of the 17 curriculum papers. It reconstructs a static, electron-microscopy-derived chemical connectome of an adult female fruit-fly brain and analyzes information flow through its wiring. It does not report real-time electrical or magnetic activity, LLM processing, or temperature-dependent behavior.
 
-The 3D view is an explicitly procedural illustration: its branched processes and long-range connections are synthetic, its activity comes from the toy LLM, and it imports no FlyWire coordinates or synapse data. **FlyWire paper reproduction: 0/100** (actual dataset/provenance: 0/25; paper-derived neuron and synapse reconstruction: 0/25; paper's information-flow analysis: 0/25; quantitative validation against the paper: 0/25). This is separate from the 26/26 software-test result and is not a score for the overall curriculum.
+The 3D view is an explicitly procedural schematic, not a FlyWire reconstruction: it has six hand-authored regions, 72 generated neurons, branched neurites, and a synthetic signed synapse graph. A reduced LIF simulation runs for 120 steps; normalized hidden values from the toy LLM drive selected model neurons. The graph, anatomy, and neuron parameters are generated for education and are not fitted to FlyWire data or fly physiology. The page imports no FlyWire coordinates or synapse data and does not implement the paper's information-flow analysis. **FlyWire paper reproduction: 0/100** (actual dataset/provenance: 0/25; paper-derived neuron and synapse reconstruction: 0/25; paper's information-flow analysis: 0/25; quantitative validation against the paper: 0/25). This is separate from the 27/27 software-test result (16 Unit, 8 Widget, 3 Integration checks) and is not a score for the overall curriculum.

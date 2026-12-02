@@ -1,0 +1,14 @@
+How to read this page,Step,Absolute beginner,Builder path,Researcher path
+Different readers need different paths. A beginner does not need the same reading order as a research engineer or a product builder.,Overview,"Read only the shortest set that explains architecture, scale, alignment, and the open-weight era.","Read the core 12, then the bonus papers that explain prompting, retrieval, adaptation, and tool use.",Read the papers in order to see how the ideas compound over time.
+,1,Attention Is All You Need,Attention Is All You Need,Distributed Representations of Words and Phrases and their Compositionality
+,2,Language Models are Few-Shot Learners,Language Models are Unsupervised Multitask Learners,Sequence to Sequence Learning with Neural Networks
+,3,Training language models to follow instructions with human feedback,Language Models are Few-Shot Learners,Neural Machine Translation by Jointly Learning to Align and Translate
+,4,LLaMA: Open and Efficient Foundation Language Models,Training language models to follow instructions with human feedback,Attention Is All You Need
+,5,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,LLaMA: Open and Efficient Foundation Language Models,BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
+,6,,Chain-of-Thought Prompting Elicits Reasoning in Large Language Models,Language Models are Unsupervised Multitask Learners
+,7,,Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer
+,8,,LoRA: Low-Rank Adaptation of Large Language Models,Scaling Laws for Neural Language Models
+,9,,QLoRA: Efficient Finetuning of Quantized LLMs,Language Models are Few-Shot Learners
+,10,,Toolformer: Language Models Can Teach Themselves to Use Tools,Training language models to follow instructions with human feedback
+,11,,,Training Compute-Optimal Large Language Models
+,12,,,LLaMA: Open and Efficient Foundation Language Models

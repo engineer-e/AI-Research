@@ -108,7 +108,7 @@
           <div class="flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="viewport-title" class="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Brain-Inspired Neural Activity (Drag to Rotate • Click a Region to Inspect)
+              3D Fly-Brain Anatomy + Toy Neural Activity (Drag to Rotate • Click a Region)
             </span>
           </div>
           <button id="btn-reset-cam" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium px-2 py-1 rounded bg-slate-800/80">
@@ -117,26 +117,37 @@
         </div>
 
         <div class="mb-2 rounded-lg border border-indigo-500/20 bg-slate-950/80 p-2.5 text-[11px]">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-3 gap-y-1">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-x-3 gap-y-1">
             <div class="truncate"><span class="text-slate-500 uppercase">Input words</span> <span id="brain-input-readout" class="font-mono text-cyan-200">Attention is all</span></div>
             <div><span class="text-slate-500 uppercase">Temperature</span> <span id="brain-temperature-readout" class="font-mono text-cyan-200">0.3</span></div>
             <div><span class="text-slate-500 uppercase">Sampled next word</span> <span id="brain-output-readout" class="font-mono text-amber-200">—</span></div>
+            <div><span class="text-slate-500 uppercase">Toy LIF spikes</span> <span id="brain-spike-readout" class="font-mono text-emerald-200">0</span></div>
           </div>
           <p class="mt-1 text-[10px] leading-relaxed text-slate-500">
-            Structural inspiration: <a href="https://doi.org/10.1101/2023.06.27.546656" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:underline">Dorkenwald et al. (2023), FlyWire connectome ↗</a>. This procedural model uses no FlyWire data. Gold pulses map toy LLM activations, not biological electrical signals; violet magnetic-field lines are illustrative only. Temperature changes token sampling, not hidden activations.
+            Source: <a href="https://doi.org/10.1101/2023.06.27.546656" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:underline">Dorkenwald et al. (2023), FlyWire connectome ↗</a>. This is a schematic, not FlyWire data. Gold pulses are toy LIF spikes driven by the LLM demo, not recorded brain signals. Temperature changes token sampling only; magnetic fields are not simulated.
           </p>
         </div>
 
         <div id="canvas-container" class="rounded-xl overflow-hidden border border-slate-800 bg-slate-950 h-[420px] sm:h-[470px]">
-          <!-- Three.js brain-inspired network or 2D Attention Matrix Canvas renders here -->
+          <!-- Three.js volumetric schematic or 2D attention matrix renders here -->
         </div>
 
         <div class="mt-3 flex flex-wrap items-center gap-1.5">
-          <span class="mr-1 text-[10px] uppercase tracking-wide text-slate-500">Model zones</span>
+          <span class="mr-1 text-[10px] uppercase tracking-wide text-slate-500">Anatomical regions</span>
           <div class="flex flex-wrap gap-1.5" id="stage-pills">
-            <!-- Populated dynamically via JS -->
+            <!-- Populated dynamically with selectable schematic brain regions -->
           </div>
         </div>
+        <p id="brain-region-readout" class="mt-2 text-[10px] text-slate-400">All regions · schematic bilateral optic lobes and central brain</p>
+        <details class="mt-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-[10px] leading-relaxed text-slate-400">
+          <summary class="cursor-pointer font-semibold text-cyan-300">How the 3D and neuron model works</summary>
+          <ul class="mt-2 list-disc space-y-1 pl-4">
+            <li><strong class="text-slate-200">Graphics:</strong> Three.js/WebGL renders volumetric region meshes, soma spheres, branched neurite curves, synthetic synapses, and an orbit camera.</li>
+            <li><strong class="text-slate-200">Biology model:</strong> A reduced leaky-integrate-and-fire (LIF) simulation updates membrane voltage and propagates spikes through a generated, signed synapse graph. It is educational, not fitted to fly physiology.</li>
+            <li><strong class="text-slate-200">Prompt mapping:</strong> normalized toy-LLM hidden values provide input to selected model neurons. Temperature affects next-token sampling, not the LIF equations.</li>
+            <li><strong class="text-slate-200">Research limits:</strong> the paper reports a static EM chemical connectome and probabilistic graph traversal. This page imports no FlyWire meshes/connectivity, does not reproduce that traversal, and computes no magnetic field.</li>
+          </ul>
+        </details>
       </div>
 
       <!-- Live JS LLM Execution & Token Generation Sandbox -->
@@ -217,7 +228,7 @@
             <span class="text-[11px] uppercase tracking-wider text-cyan-400 font-bold">
               Forward-Pass Trace (Simulated Vectors + Related Research)
             </span>
-            <span class="text-[10px] text-slate-400 font-mono">Click any step to focus 3D node</span>
+            <span class="text-[10px] text-slate-400 font-mono">Click any step to inspect its code and references</span>
           </div>
           <!-- Notes on demo limitations and related research -->
           <div id="repetition-diagnosis-banner" class="mb-2 p-2.5 rounded bg-amber-950/30 border border-amber-500/40 text-[11px]">
@@ -1811,6 +1822,7 @@ const probabilities = softmax(scaledLogits);`
     let currentState = {
       viewMode: "3d", // "3d" or "2d"
       selectedStageId: "attention",
+      selectedBrainRegion: "all",
       selectedPath: "all", // "all" | "beginner" | "builder" | "researcher"
       activePapers: Object.fromEntries(Object.keys(PAPERS_DB).map((k) => [k, true])),
       lastRunData: null
@@ -1826,56 +1838,120 @@ const probabilities = softmax(scaledLogits);`
 
     /**
      * =========================================================================================
-     * THREE.JS BRAIN NETWORK + 2D ATTENTION HEATMAP RENDERER
+     * THREE.JS BRAIN ANATOMY + 2D ATTENTION HEATMAP RENDERER
      * =========================================================================================
      */
     let scene, camera, renderer, raycaster, mouse;
     let brainNeurons = [];
     let brainSynapses = [];
-    let brainProcessSegmentCount = 0;
+    let brainNeuriteSegmentCount = 0;
     let brainPulses = [];
-    let brainFieldLines = [];
-    let brainFieldParticles = [];
+    let brainAnatomyMeshes = [];
     let brainRegionNeurons = {};
+    let brainInputSeedIndices = [];
+    let brainPlaybackFrames = [];
+    let brainPlaybackIndex = 0;
+    let brainPlaybackAccumulator = 0;
+    let brainTotalSpikeCount = 0;
     let isDragging = false;
     let prevMouse = { x: 0, y: 0 };
     const CAMERA_FOV = 45;
-    const BRAIN_CAMERA_MIN_RADIUS = 10;
-    const BRAIN_NEURONS_PER_REGION = 12;
-    const BRAIN_REGION_CENTERS = [
-      { x: -2.35, y: -0.45, z: 0.05 },
-      { x: -1.65, y: 0.8, z: 0.2 },
-      { x: -0.5, y: 1.15, z: -0.05 },
-      { x: 0.35, y: -0.4, z: 0.3 },
-      { x: 1.5, y: 0.75, z: 0.15 },
-      { x: 2.35, y: -0.35, z: 0 }
+    const BRAIN_CAMERA_MIN_RADIUS = 6.5;
+    const BRAIN_NEURON_COUNT = 72;
+    const BRAIN_REGION_DEFS = [
+      {
+        id: "central-brain",
+        label: "Central brain",
+        color: 0x8c86ff,
+        neuronCount: 24,
+        note: "Central brain volume; the surface is schematic.",
+        neuronVolumes: [{ center: [0, 0.02, 0], radii: [0.98, 0.76, 0.62] }],
+        surfaces: [
+          { center: [0, 0, 0], radii: [1.28, 1.02, 0.86], color: 0x4d4b9b, opacity: 0.2 },
+          { center: [0, 0.02, 0], radii: [0.98, 0.76, 0.62], color: 0x6965c4, opacity: 0.18 }
+        ]
+      },
+      {
+        id: "left-optic-lobe",
+        label: "Left optic lobe",
+        color: 0x51c4d3,
+        neuronCount: 12,
+        note: "Left optic lobe with schematic layered neuropil subdivisions.",
+        neuronVolumes: [{ center: [-1.72, 0.02, 0], radii: [0.52, 0.84, 0.64] }],
+        surfaces: [
+          { center: [-1.72, 0.02, 0], radii: [0.7, 1.04, 0.82], color: 0x28697e, opacity: 0.2 },
+          { center: [-2.05, 0.03, 0.08], radii: [0.24, 0.68, 0.56], color: 0x47a6b1, opacity: 0.32 },
+          { center: [-1.76, 0.03, 0], radii: [0.36, 0.88, 0.68], color: 0x357f9d, opacity: 0.28 },
+          { center: [-1.45, -0.02, -0.08], radii: [0.27, 0.66, 0.55], color: 0x685d9e, opacity: 0.3 }
+        ]
+      },
+      {
+        id: "right-optic-lobe",
+        label: "Right optic lobe",
+        color: 0x51c4d3,
+        neuronCount: 12,
+        note: "Right optic lobe with schematic layered neuropil subdivisions.",
+        neuronVolumes: [{ center: [1.72, 0.02, 0], radii: [0.52, 0.84, 0.64] }],
+        surfaces: [
+          { center: [1.72, 0.02, 0], radii: [0.7, 1.04, 0.82], color: 0x28697e, opacity: 0.2 },
+          { center: [2.05, 0.03, 0.08], radii: [0.24, 0.68, 0.56], color: 0x47a6b1, opacity: 0.32 },
+          { center: [1.76, 0.03, 0], radii: [0.36, 0.88, 0.68], color: 0x357f9d, opacity: 0.28 },
+          { center: [1.45, -0.02, -0.08], radii: [0.27, 0.66, 0.55], color: 0x685d9e, opacity: 0.3 }
+        ]
+      },
+      {
+        id: "subesophageal-zone",
+        label: "Subesophageal zone",
+        color: 0xe59a71,
+        neuronCount: 8,
+        note: "Ventral subesophageal region (SEZ), shown schematically.",
+        neuronVolumes: [{ center: [0, -0.82, 0.08], radii: [0.6, 0.36, 0.5] }],
+        surfaces: [{ center: [0, -0.8, 0.08], radii: [0.72, 0.48, 0.63], color: 0x9b593e, opacity: 0.3 }]
+      },
+      {
+        id: "mushroom-body",
+        label: "Mushroom bodies",
+        color: 0xd7b66b,
+        neuronCount: 8,
+        note: "Paired mushroom-body-like structures; schematic, not segmented FlyWire meshes.",
+        neuronVolumes: [
+          { center: [-0.48, 0.58, 0.55], radii: [0.2, 0.56, 0.2] },
+          { center: [0.48, 0.58, 0.55], radii: [0.2, 0.56, 0.2] }
+        ],
+        surfaces: [
+          { center: [-0.5, 0.56, 0.55], radii: [0.25, 0.68, 0.25], color: 0x9a7740, opacity: 0.34 },
+          { center: [0.5, 0.56, 0.55], radii: [0.25, 0.68, 0.25], color: 0x9a7740, opacity: 0.34 },
+          { center: [-0.5, 0.96, 0.56], radii: [0.36, 0.3, 0.3], color: 0xc49b50, opacity: 0.3 },
+          { center: [0.5, 0.96, 0.56], radii: [0.36, 0.3, 0.3], color: 0xc49b50, opacity: 0.3 }
+        ]
+      },
+      {
+        id: "central-complex",
+        label: "Central complex",
+        color: 0x89c989,
+        neuronCount: 8,
+        note: "Central-complex-like region, drawn as a schematic volume.",
+        neuronVolumes: [{ center: [0, 0.48, 0.82], radii: [0.34, 0.28, 0.22] }],
+        surfaces: [{ center: [0, 0.48, 0.82], radii: [0.48, 0.38, 0.32], color: 0x4e8962, opacity: 0.38 }]
+      }
     ];
-    let spherical = { radius: BRAIN_CAMERA_MIN_RADIUS, theta: 0.12, phi: 1.35 };
+    const LIF_PARAMETERS = {
+      restingPotentialMv: -65,
+      thresholdMv: -50,
+      resetPotentialMv: -70,
+      membraneTimeConstantMs: 20,
+      timeStepMs: 1,
+      refractorySteps: 2,
+      simulationSteps: 120
+    };
+    let spherical = { radius: BRAIN_CAMERA_MIN_RADIUS, theta: 0.3, phi: 1.28 };
     let animFrameId = null;
-
-    const STAGE_COLORS = {
-      tokenizer: 0x38bdf8,  // Sky Cyan
-      embeddings: 0x818cf8, // Indigo
-      rope: 0xa855f7,       // Purple
-      attention: 0xf43f5e,  // Rose / Crimson (Hero Attention Block)
-      norm_ffn: 0x10b981,   // Emerald
-      lm_head: 0xf59e0b     // Amber
-    };
-
-    const STAGE_REGION_LABELS = {
-      tokenizer: "Input",
-      embeddings: "Embedding",
-      rope: "Position",
-      attention: "Attention",
-      norm_ffn: "Feed-forward",
-      lm_head: "Output"
-    };
 
     function brainCameraRadius(aspect) {
       const safeAspect = Math.max(Number.isFinite(aspect) ? aspect : 1, 0.1);
       const verticalFov = CAMERA_FOV * Math.PI / 180;
-      const horizontalFit = (4.45 * 1.12) / (Math.tan(verticalFov / 2) * safeAspect);
-      const verticalFit = 3.35 / Math.tan(verticalFov / 2);
+      const horizontalFit = (5.5 * 1.12) / (Math.tan(verticalFov / 2) * safeAspect);
+      const verticalFit = 3.5 / Math.tan(verticalFov / 2);
       return Math.max(BRAIN_CAMERA_MIN_RADIUS, horizontalFit, verticalFit);
     }
 
@@ -1884,23 +1960,553 @@ const probabilities = softmax(scaledLogits);`
       return value - Math.floor(value);
     }
 
-    function addBrainCurve(points, color, opacity, targetScene = scene) {
-      const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-      const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(48));
-      const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity });
-      const line = new THREE.Line(geometry, material);
-      line.userData.curve = curve;
-      targetScene.add(line);
-      return line;
+    function brainUnitVector(index, salt) {
+      const z = brainRandom(index, salt) * 2 - 1;
+      const angle = brainRandom(index, salt + 1) * Math.PI * 2;
+      const radius = Math.sqrt(1 - z * z);
+      return new THREE.Vector3(radius * Math.cos(angle), radius * Math.sin(angle), z);
     }
 
     /*
-     * Structural inspiration only: Dorkenwald et al. (2023), "Neuronal wiring diagram of an adult brain."
+     * Schematic regions are based on the broad anatomy described by Dorkenwald et al. (2023),
+     * "Neuronal wiring diagram of an adult brain." DOI: https://doi.org/10.1101/2023.06.27.546656
+     * The paper's neuropil meshes were transformed from a template atlas; these hand-authored
+     * ellipsoids are not those meshes and do not contain FlyWire neuron coordinates.
+     */
+    function createBrainRegionMesh(regionId, surface, surfaceIndex) {
+      const geometry = new THREE.SphereGeometry(1, 32, 24);
+      const positions = geometry.getAttribute("position");
+      for (let vertexIndex = 0; vertexIndex < positions.count; vertexIndex++) {
+        const x = positions.getX(vertexIndex);
+        const y = positions.getY(vertexIndex);
+        const z = positions.getZ(vertexIndex);
+        const displacement = 1
+          + 0.035 * Math.sin((x + surfaceIndex * 0.23) * 5.2) * Math.cos((y - surfaceIndex * 0.17) * 4.4)
+          + 0.018 * Math.sin((z + x) * 8.1);
+        positions.setXYZ(vertexIndex, x * displacement, y * displacement, z * displacement);
+      }
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshStandardMaterial({
+        color: surface.color,
+        emissive: surface.color,
+        emissiveIntensity: 0.06,
+        roughness: 0.72,
+        transparent: true,
+        opacity: surface.opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(surface.center[0], surface.center[1], surface.center[2]);
+      mesh.scale.set(surface.radii[0], surface.radii[1], surface.radii[2]);
+      mesh.userData = { regionId, baseOpacity: surface.opacity };
+      scene.add(mesh);
+      brainAnatomyMeshes.push(mesh);
+      return mesh;
+    }
+
+    function sampleBrainPosition(region, neuronIndex) {
+      const volumeIndex = Math.floor(brainRandom(neuronIndex, 3) * region.neuronVolumes.length);
+      const volume = region.neuronVolumes[volumeIndex];
+      const direction = brainUnitVector(neuronIndex, 5);
+      const radius = Math.cbrt(brainRandom(neuronIndex, 7)) * 0.78;
+      return new THREE.Vector3(
+        volume.center[0] + direction.x * volume.radii[0] * radius,
+        volume.center[1] + direction.y * volume.radii[1] * radius,
+        volume.center[2] + direction.z * volume.radii[2] * radius
+      );
+    }
+
+    function appendNeuronArbor(position, neuronIndex, region, positions) {
+      const tips = [];
+      const maxRadius = Math.min(...region.neuronVolumes[0].radii);
+      for (let branchIndex = 0; branchIndex < 4; branchIndex++) {
+        const direction = brainUnitVector(neuronIndex, 20 + branchIndex * 3);
+        const branchLength = Math.min(maxRadius * 0.72, 0.28 + brainRandom(neuronIndex, 21 + branchIndex) * 0.24);
+        const root = position.clone().addScaledVector(direction, branchLength * 0.55);
+        positions.push(position.x, position.y, position.z, root.x, root.y, root.z);
+        [-1, 1].forEach((side) => {
+          const fork = direction.clone().addScaledVector(brainUnitVector(neuronIndex, 40 + branchIndex * 2 + side), side * 0.8).normalize();
+          const tip = root.clone().addScaledVector(fork, branchLength * 0.45);
+          positions.push(root.x, root.y, root.z, tip.x, tip.y, tip.z);
+          tips.push(tip);
+        });
+      }
+      return tips;
+    }
+
+    function simulateLifNetwork(data) {
+      const hidden = (data.xHidden || []).flat().filter(Number.isFinite);
+      const maxMagnitude = hidden.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0);
+      const inputCurrent = new Array(brainNeurons.length).fill(0);
+      brainInputSeedIndices.forEach((neuronIndex, seedIndex) => {
+        const signal = hidden.length && maxMagnitude > 0
+          ? Math.abs(hidden[seedIndex % hidden.length]) / maxMagnitude
+          : 0;
+        inputCurrent[neuronIndex] = 16 + 24 * signal;
+      });
+
+      const voltages = new Array(brainNeurons.length).fill(LIF_PARAMETERS.restingPotentialMv);
+      const refractory = new Array(brainNeurons.length).fill(0);
+      const synapticDrive = new Array(brainNeurons.length).fill(0);
+      const outgoing = brainNeurons.map(() => []);
+      brainSynapses.forEach((synapse, synapseIndex) => outgoing[synapse.fromIndex].push(synapseIndex));
+      const decay = Math.exp(-LIF_PARAMETERS.timeStepMs / LIF_PARAMETERS.membraneTimeConstantMs);
+      const synapticDecay = Math.exp(-LIF_PARAMETERS.timeStepMs / 5);
+      const frames = [];
+
+      for (let step = 0; step < LIF_PARAMETERS.simulationSteps; step++) {
+        const fired = [];
+        for (let neuronIndex = 0; neuronIndex < brainNeurons.length; neuronIndex++) {
+          if (refractory[neuronIndex] > 0) {
+            refractory[neuronIndex]--;
+            voltages[neuronIndex] = LIF_PARAMETERS.resetPotentialMv;
+            continue;
+          }
+          voltages[neuronIndex] = LIF_PARAMETERS.restingPotentialMv
+            + (voltages[neuronIndex] - LIF_PARAMETERS.restingPotentialMv) * decay
+            + (inputCurrent[neuronIndex] + synapticDrive[neuronIndex]) * (1 - decay);
+          if (voltages[neuronIndex] >= LIF_PARAMETERS.thresholdMv) {
+            fired.push(neuronIndex);
+            voltages[neuronIndex] = LIF_PARAMETERS.resetPotentialMv;
+            refractory[neuronIndex] = LIF_PARAMETERS.refractorySteps;
+          }
+          synapticDrive[neuronIndex] *= synapticDecay;
+        }
+        fired.forEach((neuronIndex) => {
+          outgoing[neuronIndex].forEach((synapseIndex) => {
+            const synapse = brainSynapses[synapseIndex];
+            synapticDrive[synapse.toIndex] += synapse.weight;
+          });
+        });
+        frames.push(fired);
+      }
+      return frames;
+    }
+
+    /*
+     * The source paper documents a static chemical connectome. This scene uses no FlyWire
+     * coordinates or edges; its simplified LIF activity is an educational computational-biology model.
+     * The LIF equation is tau_m dV/dt = -(V - V_rest) + R_m I_syn.
+     */
+    /*
+     * Kept as a small helper so the 3D brain scene can be rebuilt after switching views.
+     * It creates a volumetric schematic rather than a pipeline-shaped 2D outline.
+     */
+    function init3DScene() {
+      const container = document.getElementById("canvas-container");
+      container.innerHTML = "";
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060913);
+      scene.fog = new THREE.FogExp2(0x060913, 0.05);
+
+      const width = container.clientWidth || 600;
+      const height = container.clientHeight || 450;
+      camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.1, 100);
+      spherical.radius = brainCameraRadius(camera.aspect);
+      spherical.theta = 0.3;
+      spherical.phi = 1.28;
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xc2cbff, 0.72));
+      const keyLight = new THREE.PointLight(0x9aa2ff, 1.4, 16);
+      keyLight.position.set(-3, 4, 5);
+      scene.add(keyLight);
+      const fillLight = new THREE.PointLight(0x55c6cf, 0.8, 12);
+      fillLight.position.set(3, -1, -3);
+      scene.add(fillLight);
+
+      brainNeurons = [];
+      brainSynapses = [];
+      brainNeuriteSegmentCount = 0;
+      brainPulses = [];
+      brainAnatomyMeshes = [];
+      brainRegionNeurons = {};
+      BRAIN_REGION_DEFS.forEach((region) => {
+        region.surfaces.forEach((surface, surfaceIndex) => createBrainRegionMesh(region.id, surface, surfaceIndex));
+      });
+
+      const somaGeometry = new THREE.SphereGeometry(0.075, 12, 10);
+      const neuritePositions = [];
+      BRAIN_REGION_DEFS.forEach((region, regionIndex) => {
+        brainRegionNeurons[region.id] = [];
+        for (let regionNeuronIndex = 0; regionNeuronIndex < region.neuronCount; regionNeuronIndex++) {
+          const neuronIndex = brainNeurons.length;
+          const position = sampleBrainPosition(region, regionIndex * 100 + regionNeuronIndex);
+          const material = new THREE.MeshStandardMaterial({
+            color: region.color,
+            emissive: region.color,
+            emissiveIntensity: 0.12,
+            roughness: 0.3,
+            metalness: 0.03
+          });
+          const neuron = new THREE.Mesh(somaGeometry, material);
+          neuron.position.copy(position);
+          neuron.scale.setScalar(0.7 + brainRandom(neuronIndex, 17) * 0.55);
+          neuron.userData = {
+            index: neuronIndex,
+            regionId: region.id,
+            regionIndex,
+            baseScale: neuron.scale.x,
+            activation: 0,
+            phase: brainRandom(neuronIndex, 23) * Math.PI * 2,
+            neuriteTips: []
+          };
+          neuron.userData.neuriteTips = appendNeuronArbor(position, neuronIndex, region, neuritePositions);
+          scene.add(neuron);
+          brainNeurons.push(neuron);
+          brainRegionNeurons[region.id].push(neuron);
+        }
+      });
+      brainNeuriteSegmentCount = neuritePositions.length / 6;
+
+      const neuriteGeometry = new THREE.BufferGeometry();
+      neuriteGeometry.setAttribute("position", new THREE.Float32BufferAttribute(neuritePositions, 3));
+      scene.add(new THREE.LineSegments(
+        neuriteGeometry,
+        new THREE.LineBasicMaterial({ color: 0xb4bdff, transparent: true, opacity: 0.62 })
+      ));
+
+      brainInputSeedIndices = BRAIN_REGION_DEFS.flatMap((region) =>
+        brainRegionNeurons[region.id].slice(0, 2).map((neuron) => neuron.userData.index)
+      );
+
+      const synapsePositions = [];
+      const synapseColors = [];
+      const synapseKeys = new Set();
+      const addSynapse = (fromIndex, toIndex, salt) => {
+        if (fromIndex === toIndex) return;
+        const key = `${fromIndex}:${toIndex}`;
+        if (synapseKeys.has(key)) return;
+        synapseKeys.add(key);
+        const from = brainNeurons[fromIndex];
+        const to = brainNeurons[toIndex];
+        const start = from.userData.neuriteTips[Math.floor(brainRandom(fromIndex, salt) * from.userData.neuriteTips.length)];
+        const end = to.userData.neuriteTips[Math.floor(brainRandom(toIndex, salt + 1) * to.userData.neuriteTips.length)];
+        const weightSign = brainRandom(fromIndex + toIndex, salt + 2) < 0.22 ? -1 : 1;
+        const weight = weightSign * (12 + brainRandom(fromIndex, salt + 3) * 16);
+        const control = start.clone().add(end).multiplyScalar(0.5);
+        control.z += (brainRandom(fromIndex + toIndex, salt + 4) - 0.5) * 0.24;
+        const curve = new THREE.QuadraticBezierCurve3(start, control, end);
+        const points = curve.getPoints(5);
+        const color = new THREE.Color(weightSign > 0 ? 0x64dbe0 : 0xf18a9a);
+        for (let pointIndex = 0; pointIndex < points.length - 1; pointIndex++) {
+          synapsePositions.push(
+            points[pointIndex].x, points[pointIndex].y, points[pointIndex].z,
+            points[pointIndex + 1].x, points[pointIndex + 1].y, points[pointIndex + 1].z
+          );
+          synapseColors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+        }
+        brainSynapses.push({ fromIndex, toIndex, weight, start, end });
+      };
+
+      brainNeurons.forEach((neuron, neuronIndex) => {
+        const regionNeurons = brainRegionNeurons[neuron.userData.regionId];
+        const localTarget = regionNeurons[(neuron.userData.index + 3) % regionNeurons.length];
+        addSynapse(neuronIndex, localTarget.userData.index, 71);
+
+        const otherRegions = BRAIN_REGION_DEFS.filter((region) => region.id !== neuron.userData.regionId);
+        const targetRegion = otherRegions[Math.floor(brainRandom(neuronIndex, 73) * otherRegions.length)];
+        const targetNeurons = brainRegionNeurons[targetRegion.id];
+        const targetNeuron = targetNeurons[Math.floor(brainRandom(neuronIndex, 79) * targetNeurons.length)];
+        addSynapse(neuronIndex, targetNeuron.userData.index, 83);
+        if (neuronIndex % 4 === 0) {
+          const extraRegion = otherRegions[(otherRegions.indexOf(targetRegion) + 2) % otherRegions.length];
+          const extraNeurons = brainRegionNeurons[extraRegion.id];
+          const extraNeuron = extraNeurons[Math.floor(brainRandom(neuronIndex, 89) * extraNeurons.length)];
+          addSynapse(neuronIndex, extraNeuron.userData.index, 97);
+        }
+      });
+
+      const synapseGeometry = new THREE.BufferGeometry();
+      synapseGeometry.setAttribute("position", new THREE.Float32BufferAttribute(synapsePositions, 3));
+      synapseGeometry.setAttribute("color", new THREE.Float32BufferAttribute(synapseColors, 3));
+      scene.add(new THREE.LineSegments(
+        synapseGeometry,
+        new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.28 })
+      ));
+
+      const pulseGeometry = new THREE.SphereGeometry(0.045, 8, 8);
+      for (let pulseIndex = 0; pulseIndex < 24; pulseIndex++) {
+        const pulse = new THREE.Mesh(
+          pulseGeometry,
+          new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95 })
+        );
+        pulse.visible = false;
+        pulse.userData = { active: false, progress: 0, synapseIndex: -1, speed: 0.035 };
+        scene.add(pulse);
+        brainPulses.push(pulse);
+      }
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+      setup3DInteraction(renderer.domElement);
+      selectBrainRegion(currentState.selectedBrainRegion);
+      if (currentState.lastRunData) {
+        updateBrainActivity(currentState.lastRunData, parseFloat(document.getElementById("temp-slider").value));
+      }
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+      camera.position.y = spherical.radius * Math.cos(spherical.phi);
+      camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    /*
+     * The paper describes a static Drosophila chemical connectome, not neural membrane dynamics.
+     * This procedural LLM visualization uses no FlyWire coordinates or recorded neural activity.
+     */
+    function init3DSceneLegacy() {
+      const container = document.getElementById("canvas-container");
+      container.innerHTML = "";
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060913);
+      const width = container.clientWidth || 600;
+      const height = container.clientHeight || 450;
+      camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.1, 100);
+      spherical.radius = brainCameraRadius(camera.aspect);
+      updateCameraPosition();
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xc2cbff, 0.72));
+      const brainBody = new THREE.Mesh(
+        new THREE.ShapeGeometry(createBrainShape(), 48),
+        new THREE.MeshBasicMaterial({ color: 0x201e50, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
+      );
+      brainBody.position.z = -0.85;
+      scene.add(brainBody);
+      brainNeurons = [];
+      brainSynapses = [];
+      brainPulses = [];
+      brainRegionNeurons = {};
+      const neuronGeometry = new THREE.SphereGeometry(0.075, 12, 10);
+      PIPELINE_STAGES.forEach((stage, stageIndex) => {
+        brainRegionNeurons[stage.id] = [];
+        for (let neuronIndex = 0; neuronIndex < 12; neuronIndex++) {
+          const neuron = new THREE.Mesh(neuronGeometry, new THREE.MeshStandardMaterial({ color: 0x8899ff }));
+          neuron.position.set((stageIndex - 2.5) * 0.55, (neuronIndex % 4) * 0.2, (neuronIndex % 3) * 0.2);
+          neuron.userData = { stageId: stage.id, stageIndex, neuronIndex, baseScale: 1, activation: 0.1 };
+          scene.add(neuron);
+          brainNeurons.push(neuron);
+          brainRegionNeurons[stage.id].push(neuron);
+        }
+      });
+      setup3DInteraction(renderer.domElement);
+      renderer.render(scene, camera);
+    }
+
+    function setup3DInteraction(domElem) {
+      let downPos = { x: 0, y: 0 };
+
+      const onPointerDown = (clientX, clientY) => {
+        isDragging = true;
+        prevMouse = { x: clientX, y: clientY };
+        downPos = { x: clientX, y: clientY };
+      };
+
+      const onPointerMove = (clientX, clientY) => {
+        if (!isDragging) return;
+        const dx = clientX - prevMouse.x;
+        const dy = clientY - prevMouse.y;
+        spherical.theta -= dx * 0.008;
+        spherical.phi = Math.max(0.35, Math.min(2.5, spherical.phi - dy * 0.008));
+        updateCameraPosition();
+        prevMouse = { x: clientX, y: clientY };
+      };
+
+      const onPointerUp = (clientX, clientY) => {
+        isDragging = false;
+        const dist = Math.hypot(clientX - downPos.x, clientY - downPos.y);
+        if (dist < 6) {
+          const rect = domElem.getBoundingClientRect();
+          mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          const intersects = raycaster.intersectObjects(brainNeurons.concat(brainAnatomyMeshes));
+          if (intersects.length > 0 && intersects[0].object.userData.regionId) {
+            selectBrainRegion(intersects[0].object.userData.regionId);
+          }
+        }
+      };
+
+      domElem.addEventListener("mousedown", (e) => onPointerDown(e.clientX, e.clientY));
+      window.addEventListener("mousemove", (e) => onPointerMove(e.clientX, e.clientY));
+      window.addEventListener("mouseup", (e) => onPointerUp(e.clientX, e.clientY));
+      domElem.addEventListener("wheel", (event) => {
+        spherical.radius = Math.max(4.5, Math.min(12, spherical.radius + Math.sign(event.deltaY) * 0.55));
+        updateCameraPosition();
+        event.preventDefault();
+      }, { passive: false });
+      domElem.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domElem.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domElem.addEventListener("touchend", (e) => {
+        if (e.changedTouches.length === 1) onPointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      });
+    }
+
+    function updateBrainActivity(data, temperature) {
+      if (!data) return;
+      brainPlaybackFrames = simulateLifNetwork(data);
+      brainPlaybackIndex = 0;
+      brainPlaybackAccumulator = 0;
+      brainTotalSpikeCount = brainPlaybackFrames.reduce((total, frame) => total + frame.length, 0);
+      brainNeurons.forEach((neuron) => { neuron.userData.activation = 0; });
+      brainPulses.forEach((pulse) => { pulse.visible = false; pulse.userData.active = false; });
+      document.getElementById("brain-input-readout").textContent = data.tokens.join(" ") || "—";
+      document.getElementById("brain-temperature-readout").textContent = temperature.toFixed(1);
+      document.getElementById("brain-output-readout").textContent = data.sampledNextWord || "—";
+      document.getElementById("brain-spike-readout").textContent = String(brainTotalSpikeCount);
+    }
+
+    function selectBrainRegion(regionId) {
+      const region = BRAIN_REGION_DEFS.find((item) => item.id === regionId);
+      if (regionId !== "all" && !region) return;
+      currentState.selectedBrainRegion = regionId;
+      document.querySelectorAll(".brain-region-btn").forEach((button) => {
+        const active = button.dataset.brainRegion === regionId;
+        button.setAttribute("aria-pressed", String(active));
+        button.className = active
+          ? "brain-region-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-600 text-white shadow transition"
+          : "brain-region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition";
+      });
+      brainAnatomyMeshes.forEach((mesh) => {
+        const selected = regionId === "all" || mesh.userData.regionId === regionId;
+        mesh.material.opacity = mesh.userData.baseOpacity * (selected ? 1 : 0.18);
+      });
+      brainNeurons.forEach((neuron) => {
+        neuron.userData.selected = regionId === "all" || neuron.userData.regionId === regionId;
+      });
+      document.getElementById("brain-region-readout").textContent = region
+        ? `${region.label} · ${region.note}`
+        : "All regions · schematic bilateral optic lobes and central brain";
+    }
+
+    function animate3DLoop() {
+      animFrameId = requestAnimationFrame(animate3DLoop);
+      if (currentState.viewMode !== "3d" || !renderer || !scene || !camera) return;
+
+      brainPlaybackAccumulator += 16;
+      while (brainPlaybackAccumulator >= 22 && brainPlaybackIndex < brainPlaybackFrames.length) {
+        const fired = brainPlaybackFrames[brainPlaybackIndex++];
+        brainNeurons.forEach((neuron) => { neuron.userData.activation *= 0.84; });
+        fired.forEach((neuronIndex) => {
+          brainNeurons[neuronIndex].userData.activation = 1;
+          brainSynapses.forEach((synapse, synapseIndex) => {
+            if (synapse.fromIndex !== neuronIndex) return;
+            const pulse = brainPulses.find((item) => !item.userData.active);
+            if (pulse) {
+              pulse.userData.active = true;
+              pulse.userData.progress = 0;
+              pulse.userData.synapseIndex = synapseIndex;
+              pulse.visible = true;
+            }
+          });
+        });
+        brainPlaybackAccumulator -= 22;
+      }
+
+      brainNeurons.forEach((neuron) => {
+        const { activation, baseScale, selected } = neuron.userData;
+        neuron.scale.setScalar(baseScale * (1 + activation * 0.6));
+        neuron.material.emissiveIntensity = (selected ? 0.24 : 0.07) + activation * 0.9;
+      });
+      brainPulses.forEach((pulse) => {
+        if (!pulse.userData.active) return;
+        const synapse = brainSynapses[pulse.userData.synapseIndex];
+        pulse.userData.progress += pulse.userData.speed;
+        if (pulse.userData.progress >= 1) {
+          pulse.userData.active = false;
+          pulse.visible = false;
+          return;
+        }
+        pulse.position.lerpVectors(synapse.start, synapse.end, pulse.userData.progress);
+      });
+      renderer.render(scene, camera);
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+      camera.position.y = spherical.radius * Math.cos(spherical.phi);
+      camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    /*
+     * Legacy helper retained temporarily for existing initialization call sites.
+     * DOI: https://doi.org/10.1101/2023.06.27.546656 (static EM connectome; not a dynamic field model).
+     */
+    function createBrainShapeLegacy() {
+      const shape = new THREE.Shape();
+      shape.moveTo(-2, 0);
+      shape.bezierCurveTo(-2.2, 0.7, -1.3, 1.3, 0, 1.2);
+      shape.bezierCurveTo(1.3, 1.3, 2.2, 0.7, 2, 0);
+      shape.bezierCurveTo(1.5, -0.8, -1.5, -0.8, -2, 0);
+      shape.closePath();
+      return shape;
+    }
+
+    function init3DSceneLegacy() {
+      const container = document.getElementById("canvas-container");
+      container.innerHTML = "";
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060913);
+      const width = container.clientWidth || 600;
+      const height = container.clientHeight || 450;
+      camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.1, 100);
+      spherical.radius = brainCameraRadius(camera.aspect);
+      updateCameraPosition();
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+      scene.add(new THREE.AmbientLight(0xc2cbff, 0.72));
+      const brainBody = new THREE.Mesh(
+        new THREE.ShapeGeometry(createBrainShapeLegacy(), 48),
+        new THREE.MeshBasicMaterial({ color: 0x201e50, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
+      );
+      brainBody.position.z = -0.85;
+      scene.add(brainBody);
+      brainNeurons = [];
+      brainSynapses = [];
+      brainPulses = [];
+      brainRegionNeurons = {};
+      const neuronGeometry = new THREE.SphereGeometry(0.075, 12, 10);
+      PIPELINE_STAGES.forEach((stage, stageIndex) => {
+        brainRegionNeurons[stage.id] = [];
+        for (let neuronIndex = 0; neuronIndex < 12; neuronIndex++) {
+          const neuron = new THREE.Mesh(neuronGeometry, new THREE.MeshStandardMaterial({ color: 0x8899ff }));
+          neuron.position.set((stageIndex - 2.5) * 0.55, (neuronIndex % 4) * 0.2, (neuronIndex % 3) * 0.2);
+          neuron.userData = { stageId: stage.id, stageIndex, neuronIndex, baseScale: 1, activation: 0.1 };
+          scene.add(neuron);
+          brainNeurons.push(neuron);
+          brainRegionNeurons[stage.id].push(neuron);
+        }
+      });
+      setup3DInteraction(renderer.domElement);
+      renderer.render(scene, camera);
+    }
+    /*
      * DOI: https://doi.org/10.1101/2023.06.27.546656
      * The paper describes a static Drosophila chemical connectome; this procedural LLM visualization
      * does not use FlyWire coordinates or simulate biological electrical or magnetic activity.
      */
-    function createBrainShape() {
+    function createBrainShapeLegacy() {
       const shape = new THREE.Shape();
       shape.moveTo(-3.25, -0.05);
       shape.bezierCurveTo(-3.65, 0.7, -3.25, 1.55, -2.55, 1.7);
@@ -1915,7 +2521,7 @@ const probabilities = softmax(scaledLogits);`
       return shape;
     }
 
-    function init3DScene() {
+    function init3DSceneLegacyOriginal() {
       const container = document.getElementById("canvas-container");
       container.innerHTML = "";
 
@@ -2149,7 +2755,7 @@ const probabilities = softmax(scaledLogits);`
       camera.lookAt(0, 0, 0);
     }
 
-    function setup3DInteraction(domElem) {
+    function setup3DInteractionLegacyOriginal(domElem) {
       let downPos = { x: 0, y: 0 };
 
       const onPointerDown = (clientX, clientY) => {
@@ -2172,7 +2778,7 @@ const probabilities = softmax(scaledLogits);`
         isDragging = false;
         const dist = Math.hypot(clientX - downPos.x, clientY - downPos.y);
         if (dist < 6) {
-          // Treat as a click/tap -> Raycast against 3D stage meshes
+          // Legacy pipeline interaction; the active scene selects anatomy regions instead.
           const rect = domElem.getBoundingClientRect();
           mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
           mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -2201,7 +2807,7 @@ const probabilities = softmax(scaledLogits);`
       });
     }
 
-    function updateBrainActivity(data, temperature) {
+    function updateBrainActivityLegacyOriginal(data, temperature) {
       if (!data) return;
       const rawEmbedding = (data.rawEmb || []).flat();
       const positionedEmbedding = (data.xEmb || []).flat();
@@ -2227,7 +2833,7 @@ const probabilities = softmax(scaledLogits);`
       document.getElementById("brain-output-readout").textContent = data.sampledNextWord || "—";
     }
 
-    function highlightSelected3DNode() {
+    function highlightSelected3DNodeLegacyOriginal() {
       brainNeurons.forEach((neuron) => {
         const isSelected = neuron.userData.stageId === currentState.selectedStageId;
         neuron.userData.selected = isSelected;
@@ -2236,8 +2842,8 @@ const probabilities = softmax(scaledLogits);`
       });
     }
 
-    function animate3DLoop() {
-      animFrameId = requestAnimationFrame(animate3DLoop);
+    function animate3DLoopLegacyOriginal() {
+      animFrameId = requestAnimationFrame(animate3DLoopLegacyOriginal);
       if (currentState.viewMode !== "3d" || !renderer || !scene || !camera) return;
 
       const t = performance.now() * 0.002;
@@ -2405,20 +3011,12 @@ const probabilities = softmax(scaledLogits);`
         })
         .join("");
 
-      document.querySelectorAll(".stage-pill-btn").forEach((btn) => {
-        const active = btn.dataset.stage === stageId;
-        btn.className = active
-          ? "stage-pill-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-cyan-600 text-white shadow transition"
-          : "stage-pill-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition";
-      });
-
       document.querySelectorAll(".paper-card").forEach((card) => {
         const linked = card.dataset.stage === stageId;
         card.classList.toggle("border-cyan-500", linked);
         card.classList.toggle("bg-cyan-950/20", linked);
       });
 
-      highlightSelected3DNode();
       updateTensorShapeBanner();
     }
 
@@ -2857,6 +3455,7 @@ const probabilities = softmax(scaledLogits);`
       const savedState = {
         viewMode: currentState.viewMode,
         selectedStageId: currentState.selectedStageId,
+        selectedBrainRegion: currentState.selectedBrainRegion,
         selectedPath: currentState.selectedPath,
         activePapers: { ...currentState.activePapers },
         prompt: promptEl.value,
@@ -2881,7 +3480,23 @@ const probabilities = softmax(scaledLogits);`
             assertTest(desktopRadius >= BRAIN_CAMERA_MIN_RADIUS, "The desktop camera is closer than the minimum framing distance.");
             assertTest(mobileRadius > desktopRadius, "The camera does not zoom out for a narrow viewport.");
             const visibleHalfWidth = mobileRadius * Math.tan((CAMERA_FOV * Math.PI / 180) / 2) * 0.75;
-            assertTest(visibleHalfWidth + 1e-6 >= 4.45 * 1.12, "The narrow viewport camera does not fit the brain field lines.");
+            assertTest(visibleHalfWidth + 1e-6 >= 2.8, "The narrow viewport camera does not fit the schematic brain anatomy.");
+          }
+        },
+        {
+          category: "Unit",
+          name: "Toy LIF network produces spikes with a refractory interval",
+          run() {
+            const frames = simulateLifNetwork(currentState.lastRunData);
+            const lastSpikeStep = new Array(brainNeurons.length).fill(-Infinity);
+            let spikeCount = 0;
+            frames.forEach((fired, step) => fired.forEach((neuronIndex) => {
+              assertTest(Number.isInteger(neuronIndex) && neuronIndex >= 0 && neuronIndex < brainNeurons.length, "LIF simulation emitted an invalid neuron index.");
+              assertTest(step - lastSpikeStep[neuronIndex] > LIF_PARAMETERS.refractorySteps, "A neuron fired during its refractory period.");
+              lastSpikeStep[neuronIndex] = step;
+              spikeCount++;
+            }));
+            assertTest(frames.length === LIF_PARAMETERS.simulationSteps && spikeCount > 0, "LIF simulation did not produce the configured spike sequence.");
           }
         },
         {
@@ -3162,9 +3777,17 @@ const probabilities = softmax(scaledLogits);`
             assertTest(currentState.viewMode === "2d" && document.querySelector("#canvas-container canvas"), "2D view did not render.");
             document.getElementById("btn-view-3d").click();
             assertTest(currentState.viewMode === "3d" && document.querySelector("#canvas-container canvas"), "3D brain view did not render.");
-            assertTest(brainNeurons.length === PIPELINE_STAGES.length * BRAIN_NEURONS_PER_REGION, "The brain network does not contain every region's neurons.");
-            assertTest(brainProcessSegmentCount >= brainNeurons.length * 9 && brainSynapses.some((synapse) => Math.abs(synapse.toStageIndex - synapse.fromStageIndex) > 1), "The procedural brain is missing branched neurites or long-range cross-region connections.");
-            assertTest(brainSynapses.length > brainNeurons.length && brainFieldLines.length >= 3 && brainFieldParticles.length >= 6, "The brain network is missing its synapses or animated field-flow metaphor.");
+            const expectedNeuronCount = BRAIN_REGION_DEFS.reduce((count, region) => count + region.neuronCount, 0);
+            const hasCrossRegionSynapse = brainSynapses.some((synapse) =>
+              brainNeurons[synapse.fromIndex].userData.regionId !== brainNeurons[synapse.toIndex].userData.regionId
+            );
+            assertTest(brainNeurons.length === expectedNeuronCount && brainNeurons.length === BRAIN_NEURON_COUNT, "The anatomical regions do not contain the configured neuron count.");
+            assertTest(brainNeuriteSegmentCount >= brainNeurons.length * 12 && hasCrossRegionSynapse, "The schematic neurons are missing branched neurites or cross-region connections.");
+            assertTest(brainSynapses.length > brainNeurons.length && document.querySelectorAll(".brain-region-btn").length === BRAIN_REGION_DEFS.length + 1, "The brain network or region selectors are incomplete.");
+            const selectedRegionButton = document.querySelector('[data-brain-region="mushroom-body"]');
+            selectedRegionButton.click();
+            assertTest(currentState.selectedBrainRegion === "mushroom-body" && selectedRegionButton.getAttribute("aria-pressed") === "true", "The anatomical region selector did not update its selected state.");
+            document.querySelector('[data-brain-region="all"]').click();
           }
         },
         {
@@ -3179,10 +3802,10 @@ const probabilities = softmax(scaledLogits);`
             assertTest(document.getElementById("brain-input-readout").textContent === currentState.lastRunData.tokens.join(" "), "The brain view did not show the current input tokens.");
             assertTest(document.getElementById("brain-temperature-readout").textContent === "0.8", "The brain view did not show the current temperature.");
             assertTest(document.getElementById("brain-output-readout").textContent === currentState.lastRunData.sampledNextWord, "The brain view did not show the sampled next word.");
-            const attentionActivation = brainRegionNeurons.attention[0].userData.activation;
+            const spikeCount = brainTotalSpikeCount;
             temperatureSlider.value = "1.2";
             temperatureSlider.dispatchEvent(new Event("input", { bubbles: true }));
-            assertTest(brainRegionNeurons.attention[0].userData.activation === attentionActivation, "Temperature incorrectly changed hidden activation signals.");
+            assertTest(brainTotalSpikeCount === spikeCount, "Temperature incorrectly changed toy neural activity.");
           }
         },
         {
@@ -3360,11 +3983,13 @@ const probabilities = softmax(scaledLogits);`
       } finally {
         currentState.activePapers = savedState.activePapers;
         currentState.selectedPath = savedState.selectedPath;
+        currentState.selectedBrainRegion = savedState.selectedBrainRegion;
         renderPaperCards();
         promptEl.value = savedState.prompt;
         document.getElementById("temp-slider").value = savedState.temperature;
         document.getElementById("temp-val").textContent = savedState.temperature;
         document.getElementById(savedState.viewMode === "2d" ? "btn-view-2d" : "btn-view-3d").click();
+        selectBrainRegion(savedState.selectedBrainRegion);
         selectStage(savedState.selectedStageId);
         runSimulationStep(false);
       }
@@ -3412,18 +4037,18 @@ const probabilities = softmax(scaledLogits);`
         return card;
       }));
 
-      // 1. Populate interactive model-zone selectors
+      // 1. Populate schematic brain-region selectors
       const pillsEl = document.getElementById("stage-pills");
-      pillsEl.innerHTML = PIPELINE_STAGES.map(
-        (s) => `
-        <button data-stage="${s.id}" class="stage-pill-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">
-          ${STAGE_REGION_LABELS[s.id]}
+      pillsEl.innerHTML = [{ id: "all", label: "All regions" }, ...BRAIN_REGION_DEFS].map(
+        (region) => `
+        <button type="button" data-brain-region="${region.id}" aria-pressed="false" class="brain-region-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">
+          ${region.label}
         </button>
       `
       ).join("");
 
       pillsEl.querySelectorAll("button").forEach((btn) => {
-        btn.addEventListener("click", () => selectStage(btn.dataset.stage));
+        btn.addEventListener("click", () => selectBrainRegion(btn.dataset.brainRegion));
       });
 
       // 2. Learning Path Tab Listeners (All / Beginner / Builder / Researcher)
@@ -3448,7 +4073,7 @@ const probabilities = softmax(scaledLogits);`
         currentState.viewMode = "3d";
         document.getElementById("btn-view-3d").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-white transition";
         document.getElementById("btn-view-2d").className = "px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition";
-        document.getElementById("viewport-title").textContent = "Brain-Inspired Neural Activity (Drag to Rotate • Click a Region to Inspect)";
+        document.getElementById("viewport-title").textContent = "3D Fly-Brain Anatomy + Toy Neural Activity (Drag to Rotate • Click a Region)";
         init3DScene();
       });
 
