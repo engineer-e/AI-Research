@@ -4,10 +4,15 @@
 
 - Base URL: [GitHub Pages homepage](https://engineer-e.github.io/AI-Research/)
 - Demo: [Open the interactive app](https://engineer-e.github.io/AI-Research/LLM/LLM-Test-4.html)
+- AI agent research: [Open the CSV-backed paper pathway](AI%20agent/AI-Agent-Research.html)
 
 ## LLM architecture demo
 
 Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view depicts schematic human brain regions and 500 stateful neuron agents, with a delayed regional feedback adapter to the toy LLM; it is not based on human imaging or neural recordings.
+
+## AI agent research pathway
+
+Open [AI agent/AI-Agent-Research.html](AI%20agent/AI-Agent-Research.html) for the companion curriculum. It reads [ai_agents_papers.csv](AI%20agent/ai_agents_papers.csv), displays the 17 paper records across five sections, and supports searching and filtering by section and reading priority. Its process diagram synthesizes the CSV's topics into an observe/plan/select/act/remember/evaluate learning loop; it is a conceptual study aid, not a running agent or a reproduction of cited methods. If opened from a local `file://` URL, use the page's **Load CSV file** control because browsers restrict local-file fetch requests.
 
 ## Run the validation checks
 
