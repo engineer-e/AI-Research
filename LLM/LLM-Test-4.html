@@ -108,7 +108,7 @@
           <div class="flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="viewport-title" class="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              3D Fly-Brain Anatomy + Toy Neural Activity (Drag to Rotate • Click a Region)
+              3D Human Brain Anatomy + Toy Neural Activity (Drag to Rotate • Click a Region)
             </span>
           </div>
           <button id="btn-reset-cam" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium px-2 py-1 rounded bg-slate-800/80">
@@ -124,7 +124,7 @@
             <div><span class="text-slate-500 uppercase">Toy LIF spikes</span> <span id="brain-spike-readout" class="font-mono text-emerald-200">0</span></div>
           </div>
           <p class="mt-1 text-[10px] leading-relaxed text-slate-500">
-            Source: <a href="https://doi.org/10.1101/2023.06.27.546656" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:underline">Dorkenwald et al. (2023), FlyWire connectome ↗</a>. This is a schematic, not FlyWire data. Gold pulses are toy LIF spikes driven by the LLM demo, not recorded brain signals. Temperature changes token sampling only; magnetic fields are not simulated.
+            Schematic human anatomy: bilateral cerebral hemispheres with frontal, parietal, temporal, and occipital lobes, plus thalamus, cerebellum, and brainstem. This is not an MRI, human connectome, or physiological model. Gold pulses are toy LIF spikes driven by the LLM demo, not recorded human neural signals.
           </p>
         </div>
 
@@ -138,14 +138,14 @@
             <!-- Populated dynamically with selectable schematic brain regions -->
           </div>
         </div>
-        <p id="brain-region-readout" class="mt-2 text-[10px] text-slate-400">All regions · schematic bilateral optic lobes and central brain</p>
+        <p id="brain-region-readout" class="mt-2 text-[10px] text-slate-400">All regions · schematic bilateral human cerebral lobes, thalamus, cerebellum, and brainstem</p>
         <details class="mt-2 rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-[10px] leading-relaxed text-slate-400">
           <summary class="cursor-pointer font-semibold text-cyan-300">How the 3D and neuron model works</summary>
           <ul class="mt-2 list-disc space-y-1 pl-4">
             <li><strong class="text-slate-200">Graphics:</strong> Three.js/WebGL renders volumetric region meshes, soma spheres, branched neurite curves, synthetic synapses, and an orbit camera.</li>
-            <li><strong class="text-slate-200">Biology model:</strong> A reduced leaky-integrate-and-fire (LIF) simulation updates membrane voltage and propagates spikes through a generated, signed synapse graph. It is educational, not fitted to fly physiology.</li>
+            <li><strong class="text-slate-200">Neuron model:</strong> A reduced leaky-integrate-and-fire (LIF) simulation updates membrane voltage and propagates spikes through a generated, signed synapse graph. It is educational, not fitted to human physiology.</li>
             <li><strong class="text-slate-200">Prompt mapping:</strong> normalized toy-LLM hidden values provide input to selected model neurons. Temperature affects next-token sampling, not the LIF equations.</li>
-            <li><strong class="text-slate-200">Research limits:</strong> the paper reports a static EM chemical connectome and probabilistic graph traversal. This page imports no FlyWire meshes/connectivity, does not reproduce that traversal, and computes no magnetic field.</li>
+            <li><strong class="text-slate-200">Research limits:</strong> the anatomy and connectivity are schematic and synthetic. This page imports no human MRI, atlas, or connectome data and does not model real human brain activity.</li>
           </ul>
         </details>
       </div>
@@ -1856,83 +1856,103 @@ const probabilities = softmax(scaledLogits);`
     let isDragging = false;
     let prevMouse = { x: 0, y: 0 };
     const CAMERA_FOV = 45;
-    const BRAIN_CAMERA_MIN_RADIUS = 6.5;
+    const BRAIN_CAMERA_MIN_RADIUS = 5.8;
     const BRAIN_NEURON_COUNT = 72;
+    const BRAIN_HEMISPHERE_SHELLS = [
+      { center: [-0.62, 0.36, -0.02], radii: [0.74, 1.08, 1.08], color: 0x9e9ce8, opacity: 0.08 },
+      { center: [0.62, 0.36, -0.02], radii: [0.74, 1.08, 1.08], color: 0x9e9ce8, opacity: 0.08 }
+    ];
     const BRAIN_REGION_DEFS = [
       {
-        id: "central-brain",
-        label: "Central brain",
-        color: 0x8c86ff,
-        neuronCount: 24,
-        note: "Central brain volume; the surface is schematic.",
-        neuronVolumes: [{ center: [0, 0.02, 0], radii: [0.98, 0.76, 0.62] }],
-        surfaces: [
-          { center: [0, 0, 0], radii: [1.28, 1.02, 0.86], color: 0x4d4b9b, opacity: 0.2 },
-          { center: [0, 0.02, 0], radii: [0.98, 0.76, 0.62], color: 0x6965c4, opacity: 0.18 }
-        ]
-      },
-      {
-        id: "left-optic-lobe",
-        label: "Left optic lobe",
-        color: 0x51c4d3,
-        neuronCount: 12,
-        note: "Left optic lobe with schematic layered neuropil subdivisions.",
-        neuronVolumes: [{ center: [-1.72, 0.02, 0], radii: [0.52, 0.84, 0.64] }],
-        surfaces: [
-          { center: [-1.72, 0.02, 0], radii: [0.7, 1.04, 0.82], color: 0x28697e, opacity: 0.2 },
-          { center: [-2.05, 0.03, 0.08], radii: [0.24, 0.68, 0.56], color: 0x47a6b1, opacity: 0.32 },
-          { center: [-1.76, 0.03, 0], radii: [0.36, 0.88, 0.68], color: 0x357f9d, opacity: 0.28 },
-          { center: [-1.45, -0.02, -0.08], radii: [0.27, 0.66, 0.55], color: 0x685d9e, opacity: 0.3 }
-        ]
-      },
-      {
-        id: "right-optic-lobe",
-        label: "Right optic lobe",
-        color: 0x51c4d3,
-        neuronCount: 12,
-        note: "Right optic lobe with schematic layered neuropil subdivisions.",
-        neuronVolumes: [{ center: [1.72, 0.02, 0], radii: [0.52, 0.84, 0.64] }],
-        surfaces: [
-          { center: [1.72, 0.02, 0], radii: [0.7, 1.04, 0.82], color: 0x28697e, opacity: 0.2 },
-          { center: [2.05, 0.03, 0.08], radii: [0.24, 0.68, 0.56], color: 0x47a6b1, opacity: 0.32 },
-          { center: [1.76, 0.03, 0], radii: [0.36, 0.88, 0.68], color: 0x357f9d, opacity: 0.28 },
-          { center: [1.45, -0.02, -0.08], radii: [0.27, 0.66, 0.55], color: 0x685d9e, opacity: 0.3 }
-        ]
-      },
-      {
-        id: "subesophageal-zone",
-        label: "Subesophageal zone",
-        color: 0xe59a71,
-        neuronCount: 8,
-        note: "Ventral subesophageal region (SEZ), shown schematically.",
-        neuronVolumes: [{ center: [0, -0.82, 0.08], radii: [0.6, 0.36, 0.5] }],
-        surfaces: [{ center: [0, -0.8, 0.08], radii: [0.72, 0.48, 0.63], color: 0x9b593e, opacity: 0.3 }]
-      },
-      {
-        id: "mushroom-body",
-        label: "Mushroom bodies",
-        color: 0xd7b66b,
-        neuronCount: 8,
-        note: "Paired mushroom-body-like structures; schematic, not segmented FlyWire meshes.",
+        id: "frontal-lobes",
+        label: "Frontal lobes (L/R)",
+        color: 0xf08a76,
+        neuronCount: 18,
+        note: "Paired anterior cerebral lobes, shown schematically.",
         neuronVolumes: [
-          { center: [-0.48, 0.58, 0.55], radii: [0.2, 0.56, 0.2] },
-          { center: [0.48, 0.58, 0.55], radii: [0.2, 0.56, 0.2] }
+          { center: [-0.62, 0.55, 0.48], radii: [0.58, 0.64, 0.55] },
+          { center: [0.62, 0.55, 0.48], radii: [0.58, 0.64, 0.55] }
         ],
         surfaces: [
-          { center: [-0.5, 0.56, 0.55], radii: [0.25, 0.68, 0.25], color: 0x9a7740, opacity: 0.34 },
-          { center: [0.5, 0.56, 0.55], radii: [0.25, 0.68, 0.25], color: 0x9a7740, opacity: 0.34 },
-          { center: [-0.5, 0.96, 0.56], radii: [0.36, 0.3, 0.3], color: 0xc49b50, opacity: 0.3 },
-          { center: [0.5, 0.96, 0.56], radii: [0.36, 0.3, 0.3], color: 0xc49b50, opacity: 0.3 }
+          { center: [-0.62, 0.55, 0.48], radii: [0.68, 0.73, 0.64], color: 0xa74d58, opacity: 0.28 },
+          { center: [0.62, 0.55, 0.48], radii: [0.68, 0.73, 0.64], color: 0xa74d58, opacity: 0.28 }
         ]
       },
       {
-        id: "central-complex",
-        label: "Central complex",
-        color: 0x89c989,
+        id: "parietal-lobes",
+        label: "Parietal lobes (L/R)",
+        color: 0x75c7a6,
+        neuronCount: 14,
+        note: "Paired superior-posterior cerebral lobes, shown schematically.",
+        neuronVolumes: [
+          { center: [-0.62, 0.88, -0.16], radii: [0.61, 0.53, 0.66] },
+          { center: [0.62, 0.88, -0.16], radii: [0.61, 0.53, 0.66] }
+        ],
+        surfaces: [
+          { center: [-0.62, 0.88, -0.16], radii: [0.7, 0.62, 0.75], color: 0x397d78, opacity: 0.3 },
+          { center: [0.62, 0.88, -0.16], radii: [0.7, 0.62, 0.75], color: 0x397d78, opacity: 0.3 }
+        ]
+      },
+      {
+        id: "temporal-lobes",
+        label: "Temporal lobes (L/R)",
+        color: 0x78a9e8,
+        neuronCount: 14,
+        note: "Paired lateral-inferior cerebral lobes, shown schematically.",
+        neuronVolumes: [
+          { center: [-0.66, -0.2, 0.03], radii: [0.51, 0.38, 0.67] },
+          { center: [0.66, -0.2, 0.03], radii: [0.51, 0.38, 0.67] }
+        ],
+        surfaces: [
+          { center: [-0.66, -0.2, 0.03], radii: [0.6, 0.46, 0.76], color: 0x3e5e9d, opacity: 0.32 },
+          { center: [0.66, -0.2, 0.03], radii: [0.6, 0.46, 0.76], color: 0x3e5e9d, opacity: 0.32 }
+        ]
+      },
+      {
+        id: "occipital-lobes",
+        label: "Occipital lobes (L/R)",
+        color: 0xc29be8,
+        neuronCount: 10,
+        note: "Paired posterior cerebral lobes, shown schematically.",
+        neuronVolumes: [
+          { center: [-0.55, 0.4, -0.78], radii: [0.46, 0.49, 0.31] },
+          { center: [0.55, 0.4, -0.78], radii: [0.46, 0.49, 0.31] }
+        ],
+        surfaces: [
+          { center: [-0.55, 0.4, -0.78], radii: [0.54, 0.57, 0.39], color: 0x75539b, opacity: 0.34 },
+          { center: [0.55, 0.4, -0.78], radii: [0.54, 0.57, 0.39], color: 0x75539b, opacity: 0.34 }
+        ]
+      },
+      {
+        id: "thalamus",
+        label: "Thalamus",
+        color: 0xe1bb71,
+        neuronCount: 4,
+        note: "Central thalamic region, shown schematically.",
+        neuronVolumes: [{ center: [0, 0.1, -0.12], radii: [0.3, 0.32, 0.29] }],
+        surfaces: [{ center: [0, 0.1, -0.12], radii: [0.4, 0.42, 0.38], color: 0x9d7840, opacity: 0.44 }]
+      },
+      {
+        id: "cerebellum",
+        label: "Cerebellum",
+        color: 0xe5a87b,
         neuronCount: 8,
-        note: "Central-complex-like region, drawn as a schematic volume.",
-        neuronVolumes: [{ center: [0, 0.48, 0.82], radii: [0.34, 0.28, 0.22] }],
-        surfaces: [{ center: [0, 0.48, 0.82], radii: [0.48, 0.38, 0.32], color: 0x4e8962, opacity: 0.38 }]
+        note: "Posterior-inferior cerebellar region, shown schematically.",
+        neuronVolumes: [{ center: [0, -0.82, -0.76], radii: [0.64, 0.34, 0.4] }],
+        surfaces: [{ center: [0, -0.82, -0.76], radii: [0.74, 0.42, 0.48], color: 0x995a42, opacity: 0.4 }]
+      },
+      {
+        id: "brainstem",
+        label: "Brainstem",
+        color: 0x8dc3c5,
+        neuronCount: 4,
+        note: "Midbrain, pons, and medulla are simplified as a schematic brainstem.",
+        neuronVolumes: [{ center: [0, -0.92, -0.1], radii: [0.22, 0.68, 0.24] }],
+        surfaces: [
+          { center: [0, -0.54, -0.1], radii: [0.25, 0.36, 0.27], color: 0x487980, opacity: 0.44 },
+          { center: [0, -0.96, -0.1], radii: [0.32, 0.3, 0.34], color: 0x487980, opacity: 0.46 },
+          { center: [0, -1.35, -0.1], radii: [0.23, 0.38, 0.25], color: 0x487980, opacity: 0.44 }
+        ]
       }
     ];
     const LIF_PARAMETERS = {
@@ -1950,8 +1970,8 @@ const probabilities = softmax(scaledLogits);`
     function brainCameraRadius(aspect) {
       const safeAspect = Math.max(Number.isFinite(aspect) ? aspect : 1, 0.1);
       const verticalFov = CAMERA_FOV * Math.PI / 180;
-      const horizontalFit = (5.5 * 1.12) / (Math.tan(verticalFov / 2) * safeAspect);
-      const verticalFit = 3.5 / Math.tan(verticalFov / 2);
+      const horizontalFit = (2.05 * 1.12) / (Math.tan(verticalFov / 2) * safeAspect);
+      const verticalFit = 2.05 / Math.tan(verticalFov / 2);
       return Math.max(BRAIN_CAMERA_MIN_RADIUS, horizontalFit, verticalFit);
     }
 
@@ -1968,10 +1988,7 @@ const probabilities = softmax(scaledLogits);`
     }
 
     /*
-     * Schematic regions are based on the broad anatomy described by Dorkenwald et al. (2023),
-     * "Neuronal wiring diagram of an adult brain." DOI: https://doi.org/10.1101/2023.06.27.546656
-     * The paper's neuropil meshes were transformed from a template atlas; these hand-authored
-     * ellipsoids are not those meshes and do not contain FlyWire neuron coordinates.
+     * Hand-authored volumes illustrate broad human brain regions. They are not MRI or atlas data.
      */
     function createBrainRegionMesh(regionId, surface, surfaceIndex) {
       const geometry = new THREE.SphereGeometry(1, 32, 24);
@@ -2085,8 +2102,7 @@ const probabilities = softmax(scaledLogits);`
     }
 
     /*
-     * The source paper documents a static chemical connectome. This scene uses no FlyWire
-     * coordinates or edges; its simplified LIF activity is an educational computational-biology model.
+     * The generated anatomy, graph, and LIF activity are educational models, not human data.
      * The LIF equation is tau_m dV/dt = -(V - V_rest) + R_m I_syn.
      */
     /*
@@ -2128,6 +2144,9 @@ const probabilities = softmax(scaledLogits);`
       brainPulses = [];
       brainAnatomyMeshes = [];
       brainRegionNeurons = {};
+      BRAIN_HEMISPHERE_SHELLS.forEach((surface, surfaceIndex) => {
+        createBrainRegionMesh("all", surface, surfaceIndex);
+      });
       BRAIN_REGION_DEFS.forEach((region) => {
         region.surfaces.forEach((surface, surfaceIndex) => createBrainRegionMesh(region.id, surface, surfaceIndex));
       });
@@ -2262,8 +2281,7 @@ const probabilities = softmax(scaledLogits);`
     }
 
     /*
-     * The paper describes a static Drosophila chemical connectome, not neural membrane dynamics.
-     * This procedural LLM visualization uses no FlyWire coordinates or recorded neural activity.
+     * Legacy renderer retained for reference; the active view uses the human anatomy schematic above.
      */
     function init3DSceneLegacy() {
       const container = document.getElementById("canvas-container");
@@ -2393,7 +2411,7 @@ const probabilities = softmax(scaledLogits);`
       });
       document.getElementById("brain-region-readout").textContent = region
         ? `${region.label} · ${region.note}`
-        : "All regions · schematic bilateral optic lobes and central brain";
+        : "All regions · schematic bilateral human cerebral lobes, thalamus, cerebellum, and brainstem";
     }
 
     function animate3DLoop() {
@@ -2449,7 +2467,7 @@ const probabilities = softmax(scaledLogits);`
 
     /*
      * Legacy helper retained temporarily for existing initialization call sites.
-     * DOI: https://doi.org/10.1101/2023.06.27.546656 (static EM connectome; not a dynamic field model).
+     * Legacy outline helper; not used by the active human-brain renderer.
      */
     function createBrainShapeLegacy() {
       const shape = new THREE.Shape();
@@ -2502,9 +2520,7 @@ const probabilities = softmax(scaledLogits);`
       renderer.render(scene, camera);
     }
     /*
-     * DOI: https://doi.org/10.1101/2023.06.27.546656
-     * The paper describes a static Drosophila chemical connectome; this procedural LLM visualization
-     * does not use FlyWire coordinates or simulate biological electrical or magnetic activity.
+     * Legacy outline helper; not used by the active human-brain renderer.
      */
     function createBrainShapeLegacy() {
       const shape = new THREE.Shape();
@@ -3480,7 +3496,7 @@ const probabilities = softmax(scaledLogits);`
             assertTest(desktopRadius >= BRAIN_CAMERA_MIN_RADIUS, "The desktop camera is closer than the minimum framing distance.");
             assertTest(mobileRadius > desktopRadius, "The camera does not zoom out for a narrow viewport.");
             const visibleHalfWidth = mobileRadius * Math.tan((CAMERA_FOV * Math.PI / 180) / 2) * 0.75;
-            assertTest(visibleHalfWidth + 1e-6 >= 2.8, "The narrow viewport camera does not fit the schematic brain anatomy.");
+            assertTest(visibleHalfWidth + 1e-6 >= 1.8, "The narrow viewport camera does not fit the schematic human brain.");
           }
         },
         {
@@ -3784,9 +3800,11 @@ const probabilities = softmax(scaledLogits);`
             assertTest(brainNeurons.length === expectedNeuronCount && brainNeurons.length === BRAIN_NEURON_COUNT, "The anatomical regions do not contain the configured neuron count.");
             assertTest(brainNeuriteSegmentCount >= brainNeurons.length * 12 && hasCrossRegionSynapse, "The schematic neurons are missing branched neurites or cross-region connections.");
             assertTest(brainSynapses.length > brainNeurons.length && document.querySelectorAll(".brain-region-btn").length === BRAIN_REGION_DEFS.length + 1, "The brain network or region selectors are incomplete.");
-            const selectedRegionButton = document.querySelector('[data-brain-region="mushroom-body"]');
+            const humanRegionIds = ["frontal-lobes", "parietal-lobes", "temporal-lobes", "occipital-lobes", "thalamus", "cerebellum", "brainstem"];
+            assertTest(BRAIN_REGION_DEFS.map((region) => region.id).join(",") === humanRegionIds.join(","), "Human cerebral lobes or major brain structures are missing from the schematic.");
+            const selectedRegionButton = document.querySelector('[data-brain-region="temporal-lobes"]');
             selectedRegionButton.click();
-            assertTest(currentState.selectedBrainRegion === "mushroom-body" && selectedRegionButton.getAttribute("aria-pressed") === "true", "The anatomical region selector did not update its selected state.");
+            assertTest(currentState.selectedBrainRegion === "temporal-lobes" && selectedRegionButton.getAttribute("aria-pressed") === "true", "The human brain region selector did not update its selected state.");
             document.querySelector('[data-brain-region="all"]').click();
           }
         },
@@ -4073,7 +4091,7 @@ const probabilities = softmax(scaledLogits);`
         currentState.viewMode = "3d";
         document.getElementById("btn-view-3d").className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 text-white transition";
         document.getElementById("btn-view-2d").className = "px-3 py-1.5 rounded-md text-xs font-semibold text-slate-300 hover:text-white transition";
-        document.getElementById("viewport-title").textContent = "3D Fly-Brain Anatomy + Toy Neural Activity (Drag to Rotate • Click a Region)";
+        document.getElementById("viewport-title").textContent = "3D Human Brain Anatomy + Toy Neural Activity (Drag to Rotate • Click a Region)";
         init3DScene();
       });
 

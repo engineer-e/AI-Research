@@ -2,7 +2,7 @@
 
 ## LLM architecture demo
 
-Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view combines hand-authored schematic brain regions with a generated neuron graph and a toy leaky-integrate-and-fire (LIF) simulation driven by normalized toy-model hidden values.
+Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view depicts schematic human brain regions alongside a generated neuron graph and toy leaky-integrate-and-fire (LIF) activity; it is not based on human imaging or neural recordings.
 
 ## Run the validation checks
 
@@ -26,8 +26,8 @@ The app's paper implementation audit uses separate categories: a **partial demo*
 
 These are different measures: the paper table/path mapping is 17/17, and the in-app tests measure software checks (not research fidelity). Neither result should be presented as a 17/17 research-completion score.
 
-## FlyWire reference and reproduction score
+## Human-brain schematic and model limits
 
-Dorkenwald et al., ["Neuronal wiring diagram of an adult brain"](https://doi.org/10.1101/2023.06.27.546656), is an additional reference, not one of the 17 curriculum papers. It reconstructs a static, electron-microscopy-derived chemical connectome of an adult female fruit-fly brain and analyzes information flow through its wiring. It does not report real-time electrical or magnetic activity, LLM processing, or temperature-dependent behavior.
+The 3D view now depicts a **schematic human brain**: paired cerebral hemispheres with frontal, parietal, temporal, and occipital lobes, plus the thalamus, cerebellum, and brainstem. It is a hand-authored educational illustration, not a human MRI, anatomical atlas, or connectome reconstruction.
 
-The 3D view is an explicitly procedural schematic, not a FlyWire reconstruction: it has six hand-authored regions, 72 generated neurons, branched neurites, and a synthetic signed synapse graph. A reduced LIF simulation runs for 120 steps; normalized hidden values from the toy LLM drive selected model neurons. The graph, anatomy, and neuron parameters are generated for education and are not fitted to FlyWire data or fly physiology. The page imports no FlyWire coordinates or synapse data and does not implement the paper's information-flow analysis. **FlyWire paper reproduction: 0/100** (actual dataset/provenance: 0/25; paper-derived neuron and synapse reconstruction: 0/25; paper's information-flow analysis: 0/25; quantitative validation against the paper: 0/25). This is separate from the 27/27 software-test result (16 Unit, 8 Widget, 3 Integration checks) and is not a score for the overall curriculum.
+The view contains 72 generated model neurons, branched neurites, and a synthetic signed synapse graph. A reduced LIF simulation runs for 120 steps; normalized hidden values from the toy LLM drive selected model neurons. These structures and parameters are not derived from human tissue or fitted to human physiology. The pulses show toy simulation events, not recorded human neural activity. **Human brain/connectome reproduction has not been attempted**; this view is separate from the 27/27 software-test result (16 Unit, 8 Widget, 3 Integration checks) and is not a score for research fidelity.
