@@ -1,5 +1,10 @@
 # AI Research
 
+## Live deployment
+
+- Base URL: [GitHub Pages homepage](https://engineer-e.github.io/AI-Research/)
+- Demo: [Open the interactive app](https://engineer-e.github.io/AI-Research/LLM/LLM-Test-4.html)
+
 ## LLM architecture demo
 
 Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a standalone educational simulation, not a production LLM: the toy model uses a small word-level corpus, trainable Skip-gram embeddings, fixed attention/feed-forward weights, a local lexical-retrieval demo, and simplified CoT, tool-use, LoRA, and quantization toggles. Its 3D view depicts schematic human brain regions and 500 stateful neuron agents, with a delayed regional feedback adapter to the toy LLM; it is not based on human imaging or neural recordings.
@@ -11,6 +16,8 @@ Open [LLM/LLM-Test-4.html](LLM/LLM-Test-4.html) in a modern browser. It is a sta
 3. Review the per-test results for unit, widget, and integration checks.
 
 The panel reports an overall pass rate and separate Unit, Widget, and Integration pass rates. It also displays the live model configuration: a 32-word context limit and a 53-entry vocabulary (including `<unk>`). Checks cover Skip-gram training, local retrieval and evidence rendering, the 17 table records, titles/authors/years, levels and required-reading labels, section numbering, reading-path order, DOI/source consistency, citation-inspector coverage, rendered table fields, vocabulary invariants, context boundaries, math helpers, causal attention, camera framing, LIF spike/refractory behavior, UI controls, prompt prediction, and paper-toggle reset. Percentages are test pass rates, not code coverage; they do not validate research claims or establish production-model quality.
+
+Latest one-time browser test run: **27/27 passed** — Unit **16/16**, Widget **8/8**, Integration **3/3**. This is the result of the page's current software checks, not a measure of code coverage or biological accuracy.
 
 ## Research table mapping
 
